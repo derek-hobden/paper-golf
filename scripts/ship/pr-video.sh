@@ -9,19 +9,14 @@
 #   PR_ACTOR=<login> PR_DRAFT=<true|false> PR_BODY=<body> [SHIP_REPO=<owner/repo>] \
 #     bash scripts/ship/pr-video.sh <base> <head>
 #
-# It fails for two things only:
+# It fails for one thing only:
 #   - the diff adds a video to the pull request itself: a pr-explainer-* file
 #     with the extension mp4, mov, webm, txt or md, a root video.mp4, or
 #     anything under qa-video/ or docs/pr-videos/. The video is never a file in
 #     the pull request, review or no review.
-#   - the Claude review has not passed yet, given PR_LABELS (the pull request's
-#     labels, comma-separated; the workflow always hands them in, and given the
-#     API they are read live too): without the review-passed label there is no
-#     video yet on purpose, and the check says "Waiting for the review to pass
-#     (no video until then)". A ready pull request with no `## How to see it`
-#     step (PR_VIDEO_NEEDS_STEPS=1, as pr-video.yml sets it) fails at once
-#     until then, with an example to paste.
-# Once the review has passed it passes, whatever the video does. What is wrong
+#   (Until 29 Nov 2026 it also waited for the Claude review to pass. The review
+#   is off now, so a ready pull request passes at once.)
+# It passes whatever the video does. What is wrong
 # with the video is a note — a ::warning:: line and a line in the step summary
 # (lib.sh ship_video_warning) — never a red: no link on the first non-empty
 # line of PR_BODY, a link that is not an asset on a shelf of SHIP_REPO, or,
@@ -118,41 +113,25 @@ done <"$added"
 draft=0
 [ "${PR_DRAFT:-}" != true ] || draft=1
 
-# Where the review stands, when the workflow says (PR_LABELS): passed is the
-# review-passed label; anything else on a ready pull request is waiting.
-passed=0
-waiting=0
-if [ "$draft" = 0 ] && [ -n "${PR_LABELS+set}" ]; then
-  case ",${PR_LABELS}," in
-    *",$SHIP_REVIEW_PASSED_LABEL,"*) passed=1 ;;
-    *) waiting=1 ;;
-  esac
-fi
-
 # The video's own problems, said and never failed on (the video is best effort).
+# The Claude review was turned off on 29 Nov 2026 to cut API spend, so there is
+# nothing to wait for: a ready pull request passes, and the video (which only a
+# passed review started) is a note, never a red.
 video_notes=''
 video_note() {
   video_notes="${video_notes}$1"$'\n'
 }
 
-# The steps CI films (PR_VIDEO_NEEDS_STEPS=1, as pr-video.yml sets it): a ready
-# pull request with no `## How to see it` step fails here, at once, with an
-# example to paste, until its review has passed; a draft is warned, and after
-# the pass it is a note. Steps CI cannot follow still never fail.
+# The steps CI films (PR_VIDEO_NEEDS_STEPS=1, as pr-video.yml sets it): with no
+# `## How to see it` step a draft is warned with an example to paste, and a
+# ready pull request gets a note. Steps never fail the check.
 if [ "${PR_VIDEO_NEEDS_STEPS:-}" = 1 ] && [ -z "$(ship_body_steps "${PR_BODY:-}")" ]; then
   if [ "$draft" = 1 ]; then
     printf '::warning title=How to see it::pr-video: %s. %s\n' "$SHIP_STEPS_REASON" "${SHIP_STEPS_EXAMPLE//$'\n'/%0A}"
-  elif [ "$passed" = 1 ]; then
-    video_note "$SHIP_STEPS_REASON, so the video has no steps to film"
   else
-    printf 'pr-video: %s\n\n%s\n' "$SHIP_STEPS_REASON" "$SHIP_STEPS_EXAMPLE" >&2
-    bash "$here/check-summary.sh" pr-video "$SHIP_STEPS_REASON" "$SHIP_STEPS_NEXT"
-    exit 1
+    video_note "$SHIP_STEPS_REASON, so the video has no steps to film"
   fi
 fi
-
-# No pass yet, so no video yet: that is the order, not a fault of the body.
-[ "$waiting" = 0 ] || note "Waiting for the review to pass (no video until then)"
 
 # head_note <url>: given the pull request number (the workflow always hands it
 # in), whether the video stands for the head commit (lib.sh ship_video_stale):
@@ -209,7 +188,7 @@ link_note() {
   fi
 }
 
-if [ "$draft" = 0 ] && [ "$waiting" = 0 ]; then
+if [ "$draft" = 0 ]; then
   link="$(link_note "${PR_BODY:-}")"
   [ -z "$link" ] || video_note "$link"
 fi
@@ -228,20 +207,6 @@ if [ -z "$problems" ]; then
   exit 0
 fi
 
-if [ "$waiting" = 1 ] && [ "$problems" = "  - Waiting for the review to pass (no video until then)"$'\n' ]; then
-  {
-    echo "pr-video: not yet."
-    printf '%s' "$problems"
-    echo
-    echo "The video comes after the Claude review: once a review passes, the review-passed label goes on and"
-    echo "this check passes, video or none (the video is best effort and never holds a merge). CI then films"
-    echo "and narrates the walkthrough and writes the link as the first line of this body."
-    echo "If the review asked for changes, its Problems found comment on this pull request lists them."
-    echo "AGENTS.md \"Paid jobs\"."
-  } >&2
-  exit 1
-fi
-
 {
   echo "pr-video: this pull request does not follow the explainer-video rule."
   printf '%s' "$problems"
@@ -249,8 +214,8 @@ fi
   echo "A PR explainer video is never committed to the pull request, and nobody records one by hand:"
   echo "remove the file. CI makes it:"
   echo "  1. open the pull request (a draft while you work) and write a ## How to see it section."
-  echo "  2. mark it ready for review, or add the \`ready\` label; once the Claude review passes, CI records"
-  echo "     the walkthrough, narrates it, hosts it on GitHub, and writes the link as the first line of this body."
+  echo "  2. add the \`review-passed\` label (the Claude review that used to add it is off since 29 Nov 2026);"
+  echo "     CI records the walkthrough, narrates it, hosts it on GitHub, and writes the link as the first line of this body."
   echo "The video is best effort and never holds a merge: never re-run or remake it to get a merge through."
   echo "That link is a bare https://github.com/$SHIP_REPO/releases/download/<shelf>/pr-<n>-<sha>.mp4 URL"
   echo "at the very top of the body, above the --- divider, where <shelf> is"

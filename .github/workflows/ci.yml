@@ -17,7 +17,7 @@ run-name: >-
   || format('CI production dispatch of {0}', inputs.sha) }}
 
 # Every PR to main: check + smoke, under those names, so they can be required status checks
-# (Claude's review is .github/workflows/claude-review.yml; the video is
+# (the Claude review is off since 29 Nov 2026; the video is
 # .github/workflows/pr-video.yml). Derek's approval is not a check at all: GitHub requires
 # his Approve review through main's branch protection, and auto-merge merges the pull
 # request once the required checks are green.

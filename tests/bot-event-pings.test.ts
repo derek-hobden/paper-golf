@@ -371,9 +371,9 @@ describe('bot-ping-pr-check-failed.yml', () => {
   );
   const config = workflowEnv(yml);
 
-  it('runs on completed CI and Claude review runs and filters to failed pull request runs', () => {
+  it('runs on completed CI runs and filters to failed pull request runs', () => {
     expect(yml).toMatch(/^ {2}workflow_run:$/m);
-    expect(yml).toMatch(/^ {4}workflows: \["CI", "Claude review"\]/m);
+    expect(yml).toMatch(/^ {4}workflows: \["CI"\]/m);
     expect(yml).toMatch(/^ {4}types: \[completed\]$/m);
     const cond = /^ {4}if: (.+)$/m.exec(jobText(yml, 'ping'))?.[1] ?? '';
     // CI runs on pull_request; the review runs on pull_request_target (main's copy reviews the PR).
@@ -408,8 +408,8 @@ describe('bot-ping-pr-check-failed.yml', () => {
           return [/^name: (.+)$/m.exec(text)?.[1]?.trim() ?? f, text] as const;
         }),
     );
-    // Paper Golf's two pull request checks that can fail: the code check and the Claude review.
-    expect(listed).toEqual(['CI', 'Claude review']);
+    // Paper Golf's pull request check that can fail: the code check (the Claude review is off).
+    expect(listed).toEqual(['CI']);
     for (const name of listed) {
       expect(byName.has(name), name).toBe(true);
       expect(byName.get(name)).toMatch(/^ {2}pull_request(_target)?:/m);
