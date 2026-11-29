@@ -4574,22 +4574,19 @@ t_join_usage() {
 # The two jobs that cost money run on a ready mark and nowhere else, and both
 # read the same tested decision rather than an expression of their own.
 t_ci_paid_jobs_only_on_a_ready_mark() {
-  local f
   # The recorder starts on the review-passed label alone (review first).
   out="$(on_block "$RECORD_YML")"
   has "types: [labeled]"
   hasnt "synchronize"
   hasnt "opened"
-  for f in "$RECORD_YML"; do
-    out="$(job_block decide "$f")"
-    [ -n "$out" ] || fail "$(basename "$f") has no decide job"
-    has "scripts/ship/paid-trigger.sh"
-    has "PAID_ACTION: \${{ github.event.action }}"
-    has "PAID_LABEL: \${{ github.event.label.name }}"
-    has "PAID_DRAFT: \${{ github.event.pull_request.draft }}"
-    out="$(cat "$f")"
-    has "needs.decide.outputs.paid == 'yes'"
-  done
+  out="$(job_block decide "$RECORD_YML")"
+  [ -n "$out" ] || fail "pr-video-record.yml has no decide job"
+  has "scripts/ship/paid-trigger.sh"
+  has "PAID_ACTION: \${{ github.event.action }}"
+  has "PAID_LABEL: \${{ github.event.label.name }}"
+  has "PAID_DRAFT: \${{ github.event.pull_request.draft }}"
+  out="$(cat "$RECORD_YML")"
+  has "needs.decide.outputs.paid == 'yes'"
   # The free checks are not gated that way: they run on every push, and a new
   # push replaces the run before it rather than queueing behind it.
   out="$(cat "$CI_YML")"
@@ -4676,12 +4673,9 @@ t_ci_video_publish_runs_no_pull_request_code() {
 # decide job could say no, and a cancelled recording never reaches the publish
 # workflow. The group is keyed on the label.
 t_ci_a_stray_label_cancels_nothing() {
-  local f
-  for f in "$RECORD_YML"; do
-    out="$(awk '/^concurrency:/ {p = 1; next} p && /^[a-z]/ {p = 0} p' "$f")"
-    has "github.event.action == 'labeled' && github.event.label.name"
-    has "cancel-in-progress: true"
-  done
+  out="$(awk '/^concurrency:/ {p = 1; next} p && /^[a-z]/ {p = 0} p' "$RECORD_YML")"
+  has "github.event.action == 'labeled' && github.event.label.name"
+  has "cancel-in-progress: true"
   # And the gate's dispatch, which is the run that records a fresh verdict on
   # the head, cannot be cancelled by the pull request events beside it.
   out="$(awk '/^concurrency:/ {p = 1; next} p && /^[a-z]/ {p = 0} p' "$READY_GATE_YML")"
