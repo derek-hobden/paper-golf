@@ -355,13 +355,6 @@ describe('the review loop', () => {
     }
     expect(procedure).toContain('[addressed] NIT REVIEW.md:4');
     expect(procedure).toContain('this procedure wins');
-    const yml = readFileSync(`${repoRoot()}/.github/workflows/claude-review.yml`, 'utf8');
-    expect(yml).toContain('git show "$BASE:scripts/claude-review.mjs"');
-    expect(yml).toContain('pull_request_target:');
-    expect(yml).toContain('steps.commits.outputs.base');
-    expect(yml).not.toContain('Exiting due to workflow validation skip');
-    expect(yml).not.toContain('cp scripts/claude-review.mjs');
-    expect(yml).not.toContain('node scripts/claude-review.mjs');
   });
 
   it('does not re-raise a description note the author already answered', () => {

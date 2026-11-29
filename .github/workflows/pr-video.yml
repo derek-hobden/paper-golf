@@ -56,8 +56,8 @@ jobs:
           PR_ACTOR: ${{ github.event.pull_request.user.login }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
           PR_BODY: ${{ github.event.pull_request.body }}
-          # No review-passed label yet means no video yet (review first); with it
-          # the check passes, video or none.
+          # Read live on a re-run. The Claude review is off (29 Nov 2026), so a
+          # ready pull request passes, video or none.
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           # The link has to be to one of this repository's own video shelves.
           SHIP_REPO: ${{ github.repository }}
@@ -67,7 +67,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BASE_TIP: origin/${{ github.event.pull_request.base.ref }}
-          # A ready pull request needs a ## How to see it step: until its review
-          # passes it fails at once without one, with an example; a draft is warned.
+          # Without a ## How to see it step a draft is warned, with an example,
+          # and a ready pull request gets a note; it never fails the check.
           PR_VIDEO_NEEDS_STEPS: '1'
         run: bash scripts/ship/pr-video.sh "$BASE" HEAD

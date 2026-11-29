@@ -103,19 +103,11 @@ workspace cap does not fail loudly, it just turns `claude-review` red with an AP
    "Paid jobs" below.
    On every push `.github/workflows/ci.yml` runs `check` and `smoke` (the same jobs main runs),
    `.github/workflows/pr-video.yml` runs `pr-video` and `.github/workflows/ready-gate.yml` runs `ready-gate`.
-   On a ready mark `.github/workflows/claude-review.yml` runs `claude-review`: the copy of
-   `scripts/claude-review.mjs` on main
-   calls the Anthropic Messages API, reads this file, README.md and REVIEW.md from main as the rules, reads that
-   Spec, and comments `BLOCKING:` or `NIT:` per finding. It judges the diff against the Spec: a finding outside
-   that scope and a description that is out of date are NITs, a finding already raised and addressed is not
-   raised again (a blocking finding only when its thread is resolved, or the code it points at changed), and the
-   job fails on a blocking comment (a bug, a security issue, failing behaviour, or a broken repo rule). **The
-   review reads the whole diff** (Derek, 28 Oct 2026). `MAX_DIFF_CHARS` (1,000,000) is only a safety backstop: a
-   diff over it is **too big to review** — nothing of it is sent to the model, the review fails saying so, it is
-   never recorded as a pass, and `ready-gate` stays red. Split such a pull request. A diff is never cut and
-   reviewed in part (run 40490321001 passed PR 61 on a cut diff without reading `rerun-failed.sh` or `test-ship.sh`). The workflow is `pull_request_target`, so a PR that changes `.github/workflows` or the review script is still reviewed by the copy on main. `check`, `smoke`, `pr-video` and `ready-gate` are
-   main's required checks — `claude-review` is not, because it does not run on every commit; `ready-gate`
-   carries its verdict instead. Do not require `mutation`.
+   **The Claude review is off** (Derek, 29 Nov 2026: to cut API spend). `.github/workflows/claude-review.yml`
+   is deleted; `scripts/claude-review.mjs` and its helper scripts stay in the repo, unused, so it can come back.
+   `check`, `smoke`, `pr-video` and `ready-gate` are main's required checks: `ready-gate` now passes once the
+   pull request is ready for review (red on a draft), and `pr-video` passes a ready pull request, video or none.
+   Derek's Approve review still gates every merge. Do not require `mutation`.
 3. **Auto-merge** is on for every open pull request. `.github/workflows/auto-merge.yml` (`scripts/ship/auto-merge.sh`) turns on squash auto-merge, and deletes the head branch, when the pull request opens. **GitHub requires Derek's Approve review, then auto-merge merges the pull request once the required checks are green.** That approval is GitHub's own: main's branch protection requires 1 approving review, so no workflow of ours checks it (the custom `signoff` check is gone — it posted a red cross for every commit nobody had approved yet, and a wait is not a failure). He can press Approve, or add the `approved` label and let the app submit the review for him — which is the only way a pull request opened under his own account can be approved at all ("Owner approval" below). GitHub holds the merge until that review is in, and he never clicks Merge. The workflow is `pull_request_target` plus a `workflow_run` of `PR video`, and a `workflow_dispatch` that takes one pull request number by hand. The mutation runs as the **Golf Gus Bot app** (`actions/create-github-app-token` with `GOLF_GUS_APP_ID` and `GOLF_GUS_APP_KEY`), never on `GITHUB_TOKEN`: GitHub refuses `enablePullRequestAutoMerge` to a workflow's own token, and a Dependabot pull request gets a read-only one on every path here, `pull_request_target` and the `workflow_run` alike, because both runs are attributed to `dependabot[bot]`. Those two secrets have to be in the Dependabot store as well as the Actions store, and a missing one fails the job in plain English. It reads the pull request through `gh api` and never checks out or runs its head. The `claude-review` job still labels `risk:low` or `risk:high` from `scripts/ship/pr-risk.sh`; the label does not gate the merge.
    **When main moves.** `.github/workflows/update-branches.yml` (`scripts/ship/update-pr-branches.sh`) runs on
    that push. An open pull request with auto-merge on that is behind main is brought up to date. **One run at a
@@ -313,6 +305,11 @@ the head is checked out or run, and it spends nothing.
 
 ## Paid jobs
 
+**Since 29 Nov 2026 neither paid job runs on its own**: the Claude review is off (its workflow is deleted),
+and the recorder still starts only on the `review-passed` label, which nothing adds any more. Add that label
+by hand to buy a video for one pull request. The rest of this section, and the rules below that name the
+review, describe how it worked while it was on.
+
 Almost everything here runs on GitHub minutes and is free: `check`, `smoke`, `mutation`, `pr-video`,
 `ready-gate`. Two jobs are not — the **Claude review** and the **explainer video** (a Claude call, then an
 OpenRouter call for the voice). Both Claude calls, the review and the narration, run on `claude-sonnet-5-5`
@@ -387,8 +384,8 @@ Every pull request that is ready for review opens with a link to a short narrate
 not make it, and you do not need a key, a browser or any particular tool.** CI does all of it:
 
 1. Open the pull request and write a `## How to see it` section — a few plain steps in your own words.
-2. Mark it ready for review (or add the `ready` label). The Claude review runs first; the video is made only
-   once a review passes, when the app adds the `review-passed` label ("Paid jobs").
+2. Mark it ready for review. The Claude review is off since 29 Nov 2026, so the video is made only when
+   someone adds the `review-passed` label by hand ("Paid jobs").
 3. `.github/workflows/pr-video-record.yml` builds the app, serves it and films those steps at a phone size and
    a desktop size. `.github/workflows/pr-video-publish.yml` narrates the recording, listens to the result,
    uploads the mp4 and writes its link as the very first line of the body, above the `---` divider, keeping

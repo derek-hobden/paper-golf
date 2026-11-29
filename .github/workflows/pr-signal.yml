@@ -12,8 +12,7 @@ name: PR signal
 #                        made: the video is best effort and never holds a merge
 #                        (Derek, 1 Nov 2026). Once per head commit.
 #   <!-- pr-blocked -->  the PR blockers comment: every blocker on the head
-#                        commit (a red required check, or a Claude review that
-#                        asked for changes or broke), one line each with the
+#                        commit (a red required check), one line each with the
 #                        exact reason, the run link and the next step; "No
 #                        blockers on <sha7>" once they are gone
 #                        (scripts/ship/pr-blockers.sh). A video run that failed
@@ -36,7 +35,7 @@ on:
     types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled, edited]
     branches: [main]
   workflow_run:
-    workflows: ["CI", "Ready gate", "Claude review", "PR video", "PR video record", "PR video publish"]
+    workflows: ["CI", "Ready gate", "PR video", "PR video record", "PR video publish"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -68,9 +67,8 @@ permissions:
 
 jobs:
   # On every event, a video run that failed included: a failed video never holds
-  # the ready signal, so the end of its run is when ready is said. The Claude
-  # review posts its own pr-blocked line (claude-review.yml), because a
-  # pull_request_target run carries no pull request to find it by here.
+  # the ready signal, so the end of its run is when ready is said. (The Claude
+  # review that posted its own pr-blocked line is off since 29 Nov 2026.)
   ready:
     runs-on: ubuntu-latest
     timeout-minutes: 10

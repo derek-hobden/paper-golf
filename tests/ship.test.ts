@@ -79,7 +79,6 @@ describe('scripts/ship', () => {
     expect(cases.filter((name) => name.startsWith('ci_')).length).toBeGreaterThanOrEqual(6);
     expect(cases).toContain('push_to_main_retired');
     expect(cases).toContain('ci_no_branch_or_pr_preview_deploys');
-    expect(cases).toContain('ci_claude_review_on_every_pr');
     expect(cases).toContain('review_status_workflow');
     expect(cases).toContain('review_status_bot');
     expect(cases).toContain('review_status_secret');

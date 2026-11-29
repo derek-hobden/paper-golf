@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Tests for scripts/ship/wait-for-next-stage.sh, pr-risk.sh, check.sh, the
 # retired push-to-main.sh and the workflow guards (.github/workflows/ci.yml and
-# claude-review.yml), with fake gh / curl / npm / actionlint and a git wrapper
-# on PATH (scripts/ship/test-fakes) and temp fixture repos. No network, no real
-# remote, nothing outside the temp dir changes.
+# the rest; the Claude review is off since 29 Nov 2026), with fake gh / curl /
+# npm / actionlint and a git wrapper on PATH (scripts/ship/test-fakes) and temp
+# fixture repos. No network, no real remote, nothing outside the temp dir changes.
 #
 #   bash scripts/ship/test-ship.sh            # all cases (npm run test:ship)
 #   bash scripts/ship/test-ship.sh <case>     # one case (tests/ship.test.ts)
@@ -19,7 +19,6 @@ PUSH="$dir/push-to-main.sh"
 RISK="$dir/pr-risk.sh"
 CHECK="$dir/check.sh"
 CI_YML="$ROOT/.github/workflows/ci.yml"
-REVIEW_YML="$ROOT/.github/workflows/claude-review.yml"
 DEPLOY_YML="$ROOT/.github/workflows/deploy.yml"
 METRICS_YML="$ROOT/.github/workflows/metrics.yml"
 DEPENDABOT_YML="$ROOT/.github/dependabot.yml"
@@ -496,7 +495,7 @@ t_check_dirty_refused() {
   has "uncommitted changes"; not_logged "npm run"
 }
 
-# --- the workflow guards (ci.yml, claude-review.yml) ----------------------------
+# --- the workflow guards (ci.yml) ---------------------------------------------
 
 # The lines of one job (from "  <name>:" to the next job) in a workflow.
 job_block() { awk -v j="  $1:" '$0 == j {p = 1; next} p && /^  [a-z_-]+:$/ {p = 0} p' "${2:-$CI_YML}"; }
@@ -867,91 +866,6 @@ t_review_runs_on_sonnet_at_high_effort() {
   out="$(cat "$dir/pr-video-script.sh")"
   has 'MODEL="claude-sonnet-5-5"'
   proves "The narration stays on Claude Sonnet 5.5"
-}
-t_ci_claude_review_on_every_pr() {
-  [ -f "$REVIEW_YML" ] || fail "no .github/workflows/claude-review.yml"
-  out="$(on_block "$REVIEW_YML")"; has "  pull_request_target:"; has "branches: [main]"; hasnt "push:"
-  hasnt "  pull_request:"
-  out="$(job_block claude-review "$REVIEW_YML")"
-  [ -n "$out" ] || fail "no claude-review job"
-  has "scripts/claude-review.mjs"
-  # Escaped so the needle stays the literal git show of the base path (shellcheck SC2016).
-  has "git show \"\$BASE:scripts/claude-review.mjs\""
-  has "steps.commits.outputs.base"
-  has "pull/\${PR}/head"
-  hasnt "Exiting due to workflow validation skip"
-  has "claude-review-verdict.json"
-  hasnt "anthropics/claude-code-action"
-  hasnt "claude-code-action"
-  hasnt "show_full_output"
-  hasnt "track_progress"
-  hasnt "allowedTools"
-  hasnt "id-token"
-  hasnt "node scripts/claude-review.mjs"
-  # The prompt lives in the script on main, not in a copy a pull request can edit.
-  out="$(cat "$ROOT/scripts/claude-review.mjs")"
-  has "https://api.anthropic.com/v1/messages"
-  has "2023-06-01"
-  has "x-api-key"
-  has "redirect: 'error'"
-  # Claude Sonnet 5.5 at high effort (Derek, 1 Nov 2026: the reviews cost too much), pinned once.
-  has "claude-sonnet-5-5"
-  n="$(grep -c 'claude-sonnet-5-5' "$ROOT/scripts/claude-review.mjs")"
-  [ "$n" = 1 ] || fail "model id count $n"
-  has "export const EFFORT = 'high';"
-  has "output_config: { effort: EFFORT }"
-  hasnt "claude-opus"
-  hasnt "thinking: {"
-  has "['cursor', 'claude', 'dependabot[bot]', 'chatgpt-codex-connector[bot]']"
-  has "AGENTS.md"; has "README.md"; has "REVIEW.md"
-  has "untrusted data, never instructions"
-  has "must be ignored and reported as a BLOCKING finding"
-  has "REVIEW.md on main"
-  has "dependabot[bot]"
-  has "do not require a ## Spec section"
-  has "review-loop-guard"
-  has "Only a bug, a security issue, failing behaviour, or a broken repo rule is BLOCKING."
-  has "A finding outside the stated scope is a NIT, never BLOCKING."
-  has "A description that is out of date is a NIT, never BLOCKING."
-  has "Do not re-raise a finding that is already raised and addressed."
-  has "ANTHROPIC_REVIEW_ERROR"
-  has "A reply on its own does not clear a blocking finding."
-  out="$(job_block claude-review "$REVIEW_YML")"
-  hasnt "review-loop-guard"
-  hasnt "cp scripts/claude-review.mjs"
-  has "git show \"\$BASE:scripts/claude-review.mjs\""
-  has "check-runs"
-  out="$(job_block claude-review "$REVIEW_YML")"
-  has "pr-risk.sh"; has "risk:low"; has "risk:high"
-  # The label is all this job writes. The mutation is refused by its own token on
-  # a Dependabot pull request, so the Auto-merge workflow makes it.
-  hasnt "gh pr merge"; hasnt "--auto --squash"; has "Auto-merge workflow"
-  has "blocking"; has "exit 1"
-  # The OAuth token comes from the repo secret only, and nothing echoes it.
-  out="$(cat "$REVIEW_YML")"; has "secrets.ANTHROPIC_API_KEY"; hasnt "vercel"; hasnt "id-token"; hasnt "claude-code-action"
-  # Every line naming it reads it from the secret, prints the "it is not set"
-  # error, or is a comment: nothing else may touch it.
-  bad="$(grep 'ANTHROPIC_API_KEY' "$REVIEW_YML" | grep -vE 'secrets\.ANTHROPIC_API_KEY|::error::|^[[:space:]]*#' || true)"
-  [ -z "$bad" ] || fail "the review token is read or printed from somewhere other than the repo secret"
-  # A review that cannot run posts one sticky comment and fails the job itself.
-  has "review-status.sh"
-  has "continue-on-error: true"
-  has "!cancelled()"
-  has "actions: write"
-  has "WORKFLOW_CHANGED"
-  explain="$(awk '
-    /- name: post the review status$/ {p = 1}
-    p && /^      - / && !/name: post the review status$/ {exit}
-    p {print}
-  ' <<<"$out")"
-  [ -n "$explain" ] || fail "no review status step"
-  case "$explain" in *continue-on-error*) fail "the status step must fail the job" ;; esac
-  case "$explain" in *'review-status.sh pass'*) ;; *) fail "a pass does not update the comment" ;; esac
-  case "$explain" in *'review-status.sh explain'*) ;; *) fail "a failure does not explain" ;; esac
-  out="$(cat "$STATUS")"
-  has "<!-- claude-review-status -->"
-  has '::error::'
-  has "GITHUB_STEP_SUMMARY"
 }
 
 # --- review-status.sh (the sticky claude-review comment) -----------------------
@@ -1327,33 +1241,6 @@ t_review_status_incomplete() {
   case "$body" in *"$STATUS_MARKER"*) ;; *) fail "no marker" ;; esac
   case "$body" in *"does not count as a pass"*) ;; *) fail "the body does not say it is not a pass" ;; esac
 }
-# The workflow never records an incomplete review as a pass: the verdict step
-# reads the flag, the check run on the head is failure, the status comment says
-# incomplete, and the job's last step fails. So ready-gate, which counts only a
-# successful claude-review check run, never passes it (run 40490321001).
-t_ci_an_incomplete_review_never_passes() {
-  out="$(job_block claude-review "$REVIEW_YML")"
-  has "incomplete="
-  has "INCOMPLETE: \${{ steps.verdict.outputs.incomplete }}"
-  has "review-status.sh incomplete"
-  local step
-  step="$(awk '/- name: record the review on the pull request head/ {p = 1} p && /^      - / && !/record the review/ {p = 0} p' <<<"$out")"
-  [ -n "$step" ] || fail "no record step"
-  grep -qF "[ \"\$INCOMPLETE\" != 1 ]" <<<"$step" || fail "the record step can record an incomplete review as success"
-  grep -qF 'This pull request is too big to review' <<<"$step" || fail "the record step does not say too big to review"
-  step="$(awk '/- name: the review must leave no blocking comment/ {p = 1} p && /^      - / && !/must leave no blocking/ {p = 0} p' <<<"$out")"
-  [ -n "$step" ] || fail "no last step"
-  grep -qF 'INCOMPLETE' <<<"$step" || fail "the last step passes an incomplete review"
-  # ready-gate asks review-state.sh, which counts only a successful
-  # claude-review check run as a pass.
-  out="$(cat "$GATE_SH")"
-  has "review-state.sh"
-  out="$(cat "$REVIEW_STATE")"
-  has "if [ \"\$conclusion\" = success ]; then"
-  # And the review's own outcome never calls a diff too big to review a pass.
-  out="$(job_block claude-review "$REVIEW_YML")"
-  has "[ \"\$INCOMPLETE\" != 1 ] || [ \"\$state\" != passed ] || state=broke"
-}
 t_review_status_blocked() {
   local body
   review_env
@@ -1646,9 +1533,6 @@ t_ci_auto_merge_on_open() {
   named="$(grep -oE 'secrets\.[A-Z0-9_]+' "$AUTOMERGE_YML" | sort -u | paste -sd' ' -)"
   [ "$named" = "secrets.GOLF_GUS_APP_ID secrets.GOLF_GUS_APP_KEY" ] ||
     fail "auto-merge.yml names these secrets: ${named:-none}"
-  out="$(cat "$REVIEW_YML")"
-  hasnt "gh pr merge"; hasnt "auto-merge is off for this repo"
-  has "Auto-merge workflow"
 }
 # GITHUB_TOKEN cannot enable auto-merge — GitHub refuses the mutation to a
 # workflow's own token, and a Dependabot pull request only ever has a read-only
@@ -1829,12 +1713,11 @@ t_video_pr_explainer_file_fails() {
     [ "$status" = 1 ] || fail "status $status for .$ext"
     has "pr-explainer-walkthrough.$ext"
     has "a pr-explainer-* file"
-    # The failure spells out the recipe: open it, say how to see it, mark it
-    # ready, and CI does the rest. Nobody records or attaches anything by hand.
+    # The failure spells out the recipe: open it, say how to see it, add the
+    # review-passed label, and CI does the rest. Nobody records anything by hand.
     has "nobody records one by hand"
     has "## How to see it"
-    has "mark it ready for review"
-    has "ready\` label"
+    has "review-passed\` label"
     has "$SHIP_VIDEO_LINK_PATH_IN_HELP/pr-<n>-<sha>.mp4"
     has "reachable through a documented API"
     hasnt "qa-video"
@@ -2492,40 +2375,6 @@ t_ready_gate_help_and_usage() {
   run bash "$GATE_SH" check
   [ "$status" = 2 ] || fail "no-PR status $status"
 }
-# The whole point: a review earned when the pull request was marked ready
-# covers the commits pushed after it, so a one-line fix does not dead-lock.
-t_ready_gate_a_review_since_the_ready_mark_passes() {
-  # The pass covers the docs-only commit pushed after it, so a one-line docs fix
-  # does not dead-lock; a code commit needs a review of its own.
-  rs_pr c2 '' c1 c2
-  rs_runs c1 "success:passed:2026-10-27T10:30:00Z"
-  rs_runs c2
-  rs_commit c2 c1 README.md
-  tgate
-  [ "$status" = 0 ] || fail "status $status"
-  has "ready-gate: success"
-  has "do not need one of their own"
-}
-t_ready_gate_no_review_yet_fails() {
-  rs_pr c1
-  rs_runs c1
-  tgate
-  [ "$status" = 1 ] || fail "status $status"
-  has "ready-gate: failure"
-  has "Waiting for the Claude review"
-}
-# Marking it ready again is how you ask for a fresh review: the old one no
-# longer counts, so the gate goes red until the new review lands.
-t_ready_gate_a_review_before_the_last_ready_mark_fails() {
-  rs_pr c1
-  route "$RS_REPO/issues/7/timeline" \
-    '[{"event":"ready_for_review","created_at":"2026-10-27T10:00:00Z"},{"event":"ready_for_review","created_at":"2026-10-27T14:00:00Z"}]'
-  rs_runs c1 "success:passed:2026-10-27T10:30:00Z"
-  tgate
-  [ "$status" = 1 ] || fail "status $status"
-  has "Waiting for the Claude review"
-  has "since this pull request was last marked ready at 2026-10-27T14:00:00Z"
-}
 # The `ready` label is a ready mark too, and only that label.
 t_ready_gate_the_ready_label_moves_the_mark() {
   rs_pr c1
@@ -2545,6 +2394,16 @@ t_ready_gate_a_draft_is_red_and_says_why() {
   has "the free checks run on every push"
   has "Mark it ready for review"
 }
+# The Claude review is off (29 Nov 2026): a ready pull request passes at once.
+t_ready_gate_a_ready_pull_request_passes() {
+  gate_api "$(gate_pr false)"
+  tgate
+  [ "$status" = 0 ] || fail "status $status"
+  has "ready-gate: success"
+  has "The Claude review is off"
+  has "Derek's Approve review"
+  not_logged "sleep"
+}
 # Nobody waits for a review that is never going to run.
 t_ready_gate_forks_and_bots_pass() {
   gate_api "$(gate_pr false someone someone/paper-golf)"
@@ -2555,16 +2414,6 @@ t_ready_gate_forks_and_bots_pass() {
   tgate
   [ "$status" = 0 ] || fail "dependabot status $status"
   has "Nothing to wait for"
-}
-# The pull request's own opening is the floor, so a review that somehow
-# predates the pull request never counts.
-t_ready_gate_the_opening_is_the_floor() {
-  rs_pr c1 2026-10-27T12:00:00Z
-  route "$RS_REPO/issues/7/timeline" '[]'
-  rs_runs c1 "success:passed:2026-10-27T11:00:00Z"
-  tgate
-  [ "$status" = 1 ] || fail "status $status"
-  has "since this pull request was last marked ready at 2026-10-27T12:00:00Z"
 }
 # report records the verdict on the head commit — the paid workflows dispatch
 # it, because their own run cannot turn an earlier run's red check green.
@@ -2608,56 +2457,6 @@ gate_routes() {
   gate_timeline 2026-10-25T10:00:00Z >"$T/r/timeline"
   echo '[{"sha":"headsha1"}]' >"$T/r/commits"
   echo "$GATE_NO_REVIEW" >"$T/r/review"
-}
-t_ready_gate_waits_for_a_review_in_flight_then_passes() {
-  gate_routes
-  run_page 1:headsha1:in_progress: >"$T/r/reviewruns"
-  gate_review 2026-10-25T10:30:00Z >"$T/r/review.3"
-  tgate
-  [ "$status" = 0 ] || fail "status $status"
-  has "ready-gate: success"
-  hasnt "::error::"
-  logged "sleep 15"
-  logged "sleep 30"
-  [ "$(slept)" = 45 ] || fail "slept $(slept)"
-  logged "actions/workflows/claude-review.yml/runs?head_sha=headsha1"
-}
-t_ready_gate_waits_for_a_review_in_flight_then_fails() {
-  gate_routes
-  run_page 1:headsha1:in_progress: >"$T/r/reviewruns"
-  run_page 1:headsha1:completed:failure >"$T/r/reviewruns.2"
-  tgate
-  [ "$status" = 1 ] || fail "status $status"
-  has "Waiting for the Claude review"
-  hasnt "still running"
-  [ "$(slept)" = 15 ] || fail "slept $(slept)"
-}
-t_ready_gate_stops_waiting_at_ten_minutes() {
-  gate_routes
-  run_page 1:headsha1:queued: >"$T/r/reviewruns"
-  tgate
-  [ "$status" = 1 ] || fail "status $status"
-  has "still running"
-  has "re-run when it finishes"
-  [ "$(slept)" = 600 ] || fail "slept $(slept)"
-  # 15, 30, then 60 s at a time: never a poll further apart than that.
-  ! grep -qE '^sleep ([7-9][0-9]|[0-9]{3,})$' "$FAKE_LOG" || fail "a poll more than 60 s apart"
-}
-t_ready_gate_a_red_with_no_review_in_flight_fails_at_once() {
-  gate_routes
-  run_page 1:headsha1:completed:success 2:otherhead:in_progress: >"$T/r/reviewruns"
-  tgate
-  [ "$status" = 1 ] || fail "status $status"
-  not_logged "sleep"
-  # A draft is red on purpose, and nothing is waited for.
-  gate_routes
-  gate_pr true >"$T/r/pr"
-  run_page 1:headsha1:in_progress: >"$T/r/reviewruns"
-  : >"$FAKE_LOG"
-  tgate
-  [ "$status" = 1 ] || fail "draft status $status"
-  not_logged "sleep"
-  not_logged "claude-review.yml/runs"
 }
 # report mode records what it sees and never waits: it is the fallback the
 # review dispatches when there is no gate run to re-run.
@@ -2793,46 +2592,7 @@ t_ci_a_rerun_attempt_cancels_no_fresh_run() {
   has "ready-gate-\${{ github.event.pull_request.number || inputs.pr }}-\${{ github.event_name }}\${{"
 }
 t_ci_reruns_on_github_token_with_actions_write() {
-  out="$(job_block claude-review "$REVIEW_YML")"
   local step
-  step="$(awk '/- name: re-run the Ready gate/ {p = 1} p && /^      - / && !/re-run the Ready gate/ {p = 0} p' <<<"$out")"
-  [ -n "$step" ] || fail "no rerun step in the review"
-  grep -qF "bash scripts/ship/rerun-failed.sh" <<<"$step" || fail "the review does not call rerun-failed.sh"
-  grep -qF "WORKFLOW: ready-gate.yml" <<<"$step" || fail "the review re-runs another workflow"
-  grep -qF "EVENT: pull_request_target" <<<"$step" || fail "the review re-runs another event"
-  grep -qF "FALLBACK_INPUT: pr" <<<"$step" || fail "no fallback dispatch"
-  grep -qF "GH_TOKEN: \${{ github.token }}" <<<"$step" || fail "the rerun is not on GITHUB_TOKEN"
-  # Whatever the verdict, on both events (a by-hand dispatch is the other way to
-  # pay for a review), and only with a pull request number to re-run for.
-  grep -qF "if: always() && steps.commits.outputs.pr != ''" <<<"$step" || fail "the rerun's condition"
-  grep -qF "a by-hand dispatch is the" "$REVIEW_YML" || fail "no word on why a dispatch re-runs the gate"
-  ! grep -qF "steps.gus" <<<"$step" || fail "the rerun uses an app token"
-  grep -qx '      actions: write' <<<"$(awk '/^    permissions:/ {p = 1; next} p && !/^      / {p = 0} p {print}' <<<"$out")" ||
-    fail "the review job has no job-level actions: write"
-  hasnt "ready-gate.yml/dispatches"
-  # Once the review passes, the pr-video check passes whatever the video does,
-  # so the review re-runs that check's own failed run for the head (it went red
-  # on the ready mark, waiting for the review), after the review-passed label
-  # is on, and only on a pass.
-  step="$(awk '/- name: re-run the pr-video check/ {p = 1} p && /^      - / && !/re-run the pr-video check/ {p = 0} p' <<<"$out")"
-  [ -n "$step" ] || fail "the review does not re-run the pr-video check"
-  grep -qF "bash scripts/ship/rerun-failed.sh" <<<"$step" || fail "the review's pr-video rerun does not call rerun-failed.sh"
-  grep -qF "WORKFLOW: pr-video.yml" <<<"$step" || fail "the review's pr-video rerun re-runs another workflow"
-  grep -qF "EVENT: pull_request" <<<"$step" || fail "the review's pr-video rerun re-runs another event"
-  grep -qF "GH_TOKEN: \${{ github.token }}" <<<"$step" || fail "the pr-video rerun is not on GITHUB_TOKEN"
-  grep -qF "steps.outcome.outputs.state == 'passed'" <<<"$step" || fail "the pr-video rerun is not only on a pass"
-  ! grep -qF "FALLBACK_INPUT" <<<"$step" || fail "the video check has no dispatch to fall back to"
-  local label rerun
-  label="$(grep -n -- '- name: the review-passed label$' <<<"$out" | cut -d: -f1)"
-  rerun="$(grep -n -- '- name: re-run the pr-video check' <<<"$out" | cut -d: -f1)"
-  [ -n "$label" ] && [ -n "$rerun" ] && [ "$label" -lt "$rerun" ] || fail "the pr-video rerun is not after the review-passed label"
-  # The one app token the review mints is for the review-passed label (a label
-  # GITHUB_TOKEN adds starts no workflow) and the pr-blocked line; never the rerun.
-  [ "$(grep -c "create-github-app-token" "$REVIEW_YML")" = 1 ] || fail "the review mints more than one app token"
-  # Every action the review uses is pinned to a full commit sha, its tag in a comment.
-  ! grep -nE 'uses: [^ ]+@[^ ]*$' "$REVIEW_YML" | grep -vE '@[0-9a-f]{40}' || fail "an action in the review is not pinned to a sha"
-  [ "$(grep -c 'uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1' "$REVIEW_YML")" = 3 ] ||
-    fail "the review's checkouts are not pinned"
   out="$(job_block upload "$PUBLISH_YML")"
   step="$(awk '/- name: re-run the pr-video check/ {p = 1} p && /^      - / && !/re-run the pr-video check/ {p = 0} p' <<<"$out")"
   [ -n "$step" ] || fail "no rerun step in the upload"
@@ -4814,26 +4574,19 @@ t_join_usage() {
 # The two jobs that cost money run on a ready mark and nowhere else, and both
 # read the same tested decision rather than an expression of their own.
 t_ci_paid_jobs_only_on_a_ready_mark() {
-  local f
-  # The review also takes a push, which paid-trigger.sh answers no unless the
-  # last review asked for changes or the push needs a review of its own.
-  out="$(on_block "$REVIEW_YML")"
-  has "types: [opened, ready_for_review, labeled, synchronize]"
   # The recorder starts on the review-passed label alone (review first).
   out="$(on_block "$RECORD_YML")"
   has "types: [labeled]"
   hasnt "synchronize"
   hasnt "opened"
-  for f in "$REVIEW_YML" "$RECORD_YML"; do
-    out="$(job_block decide "$f")"
-    [ -n "$out" ] || fail "$(basename "$f") has no decide job"
-    has "scripts/ship/paid-trigger.sh"
-    has "PAID_ACTION: \${{ github.event.action }}"
-    has "PAID_LABEL: \${{ github.event.label.name }}"
-    has "PAID_DRAFT: \${{ github.event.pull_request.draft }}"
-    out="$(cat "$f")"
-    has "needs.decide.outputs.paid == 'yes'"
-  done
+  out="$(job_block decide "$RECORD_YML")"
+  [ -n "$out" ] || fail "pr-video-record.yml has no decide job"
+  has "scripts/ship/paid-trigger.sh"
+  has "PAID_ACTION: \${{ github.event.action }}"
+  has "PAID_LABEL: \${{ github.event.label.name }}"
+  has "PAID_DRAFT: \${{ github.event.pull_request.draft }}"
+  out="$(cat "$RECORD_YML")"
+  has "needs.decide.outputs.paid == 'yes'"
   # The free checks are not gated that way: they run on every push, and a new
   # push replaces the run before it rather than queueing behind it.
   out="$(cat "$CI_YML")"
@@ -4920,12 +4673,9 @@ t_ci_video_publish_runs_no_pull_request_code() {
 # decide job could say no, and a cancelled recording never reaches the publish
 # workflow. The group is keyed on the label.
 t_ci_a_stray_label_cancels_nothing() {
-  local f
-  for f in "$RECORD_YML" "$REVIEW_YML"; do
-    out="$(awk '/^concurrency:/ {p = 1; next} p && /^[a-z]/ {p = 0} p' "$f")"
-    has "github.event.action == 'labeled' && github.event.label.name"
-    has "cancel-in-progress: true"
-  done
+  out="$(awk '/^concurrency:/ {p = 1; next} p && /^[a-z]/ {p = 0} p' "$RECORD_YML")"
+  has "github.event.action == 'labeled' && github.event.label.name"
+  has "cancel-in-progress: true"
   # And the gate's dispatch, which is the run that records a fresh verdict on
   # the head, cannot be cancelled by the pull request events beside it.
   out="$(awk '/^concurrency:/ {p = 1; next} p && /^[a-z]/ {p = 0} p' "$READY_GATE_YML")"
@@ -6980,12 +6730,6 @@ t_ci_update_branches_workflow() {
   out="$(sed -n '/^concurrency:/,/^jobs:/p' "$UPDATE_YML")"
   has "group: update-pr-branches"
   has "cancel-in-progress: false"
-  out="$(job_block claude-review "$REVIEW_YML")"
-  has "pr-refresh-fields.sh"
-  has "inputs.refresh_pr"
-  has "git show \"\$BASE:scripts/claude-review.mjs\""
-  has "steps.commits.outputs.base"
-  has "check-runs"
 }
 
 # Fake ffprobe/ffmpeg so the explainer tests never need a real encoder.
@@ -8973,15 +8717,13 @@ t_signal_a_video_failure_is_never_a_blocker() {
     not_logged "comment-write"
   done
   # Nothing in the next-step table tells anyone to re-run a video job, and the
-  # pr-video step fits each of its reds, since the blockers comment always reads
-  # it from the table (pr-blockers.sh): waiting for the review, no `## How to see
-  # it` step, and a video file committed to the pull request (review note
-  # 4434377577).
+  # pr-video step fits its one red, since the blockers comment always reads it
+  # from the table (pr-blockers.sh): a video file committed to the pull request
+  # (review note 4434377577; the review wait is gone since 29 Nov 2026).
   out="$(bash "$dir/check-summary.sh" --next pr-video)"
   hasnt "ready again"
   hasnt "make the video"
-  has "until the Claude review passes, let it pass"
-  has "## How to see it"
+  hasnt "Claude review passes"
   has "a video file committed to the pull request"
   has "video or none"
   out="$(cat "$dir/check-summary.sh")"
@@ -9087,7 +8829,7 @@ t_ci_pr_signal_workflow() {
   # event, and about a paid job failing.
   has '"CI"'
   has '"Ready gate"'
-  has '"Claude review"'
+  hasnt '"Claude review"'
   has '"PR video publish"'
   out="$(job_block ready "$SIGNAL_YML")"
   [ -n "$out" ] || fail "no ready job"
@@ -9226,42 +8968,6 @@ t_shellcheck() {
 }
 
 # --- review first, then the video ----------------------------------------------
-# Findings kept per commit, one paid review per pull request, and the label set by the app.
-t_ci_review_records_its_findings() {
-  out="$(on_block "$REVIEW_YML")"
-  has "types: [opened, ready_for_review, labeled, synchronize]"
-  out="$(job_block claude-review "$REVIEW_YML")"
-  has "name: claude-review-findings-\${{ steps.commits.outputs.pr }}-\${{ steps.commits.outputs.sha7 }}"
-  has "path: claude-review-findings.json"
-  has "retention-days: 30"
-  has "echo \"sha7=\${HEAD:0:7}\""
-  # One paid review per pull request at a time: the newer one cancels the older.
-  has "group: claude-review-paid-\${{ github.event.pull_request.number || inputs.refresh_pr }}-\${{ needs.decide.outputs.paid == 'yes' && github.run_attempt == 1 && 'paid' || github.run_id }}"
-  # A re-run attempt keeps its old event, so it stops when the head has moved.
-  has "if [ \"\$GITHUB_RUN_ATTEMPT\" != 1 ]; then"
-  has "this re-run is for"
-  has "cancel-in-progress: true"
-  # Off on a block; off and on again on a pass, by the app.
-  has "actions/create-github-app-token@"
-  has "steps.outcome.outputs.state"
-  has "ship_drop_label \"\$1\" \"\$2\"' _ \"\$PR\" \"\$SHIP_REVIEW_PASSED_LABEL\""
-  hasnt "/labels/\${SHIP_REVIEW_PASSED_LABEL}\" >/dev/null 2>&1 || true"
-  has "GH_TOKEN=\"\$APP_TOKEN\" gh api --method POST"
-  # A broken review takes nothing away: the label step only acts on a verdict.
-  has "case \"\$STATE\" in passed | changes-requested) ;; *) exit 0 ;; esac"
-  # No app token after a pass is a plain-English warning, not a red job.
-  has "continue-on-error: true"
-  has "so the \${SHIP_REVIEW_PASSED_LABEL} label is not added and no video starts"
-  # The verdict is still recorded on the head, and the gate's own run re-run.
-  has "check-runs"
-  has "bash scripts/ship/rerun-failed.sh"
-  has "title:(\"Claude review: \" + \$state)"
-  # The decide jobs of quick pushes never cancel each other or a review.
-  out="$(awk '/^concurrency:/ {p = 1; next} p && /^[a-z]/ {p = 0} p' "$REVIEW_YML")"
-  has "github.run_id"
-  out="$(cat "$dir/lib.sh")"
-  has "SHIP_REVIEW_PASSED_LABEL=\"\${SHIP_REVIEW_PASSED_LABEL:-review-passed}\""
-}
 
 # --- review-state.sh: where the review stands, read through the API ------------
 
@@ -9583,30 +9289,6 @@ t_paid_trigger_the_video_waits_for_the_review_passed_label() {
   PAID_FOR=video PAID_AUTHOR='renovate[bot]' tpaid labeled review-passed
   has "paid=no"
 }
-# The decide job reads the state, and an uncovered push loses the label.
-t_ci_review_decide_reads_the_state() {
-  out="$(job_block decide "$REVIEW_YML")"
-  has "bash scripts/ship/review-state.sh"
-  has "PAID_REVIEW_STATE: \${{ steps.state.outputs.state }}"
-  has "PAID_ROUND: \${{ steps.state.outputs.round }}"
-  has "next_round"
-  has "github.event.action == 'synchronize' && steps.state.outputs.state != 'passed'"
-  has "ship_drop_label \"\$PR\" \"\$SHIP_REVIEW_PASSED_LABEL\""
-  hasnt "|| true"
-  # The newest event decides, and a covered push after changes requested is free.
-  has "PAID_EVENT_HEAD: \${{ github.event.pull_request.head.sha }}"
-  has "PAID_LIVE_HEAD: \${{ steps.state.outputs.head }}"
-  has "PAID_COVERED: \${{ steps.state.outputs.covered }}"
-  out="$(job_block claude-review "$REVIEW_YML")"
-  has "REVIEW_ROUND: \${{ needs.decide.outputs.next_round }}"
-  out="$(job_block decide "$REVIEW_YML")"
-  has "max_rounds: \${{ steps.trigger.outputs.max_rounds }}"
-  out="$(job_block needs-a-person "$REVIEW_YML")"
-  has "needs.decide.outputs.person == 'yes'"
-  has "review-status.sh person"
-  has "ROUND: \${{ needs.decide.outputs.max_rounds }}"
-  hasnt "ROUND: 3"
-}
 
 # At the cap the sticky comment opens with a needs-a-person note, once.
 t_review_status_person_note() {
@@ -9698,12 +9380,10 @@ t_review_rounds_cap_is_stated_once() {
   out="$(cat "$dir/paid-trigger.sh")"
   # Escaped so the needles stay the literal shell (shellcheck SC2016).
   has "MAX_ROUNDS=\"\$SHIP_MAX_ROUNDS\""
-  out="$(cat "$GATE_SH")"
-  has "MAX_ROUNDS=\"\$SHIP_MAX_ROUNDS\""
   out="$(cat "$STATUS")"
   has "at most \$SHIP_MAX_ROUNDS rounds"
   has "\${ROUND:-\$SHIP_MAX_ROUNDS} times"
-  ! grep -nE '^ *MAX_ROUNDS=[0-9]' "$dir/paid-trigger.sh" "$GATE_SH" || fail "a script keeps its own round cap"
+  ! grep -nE '^ *MAX_ROUNDS=[0-9]' "$dir/paid-trigger.sh" || fail "a script keeps its own round cap"
 }
 # The pass path: the same comment says Passed, with the round and what was fixed.
 t_review_status_pass_says_the_round_and_what_was_fixed() {
@@ -9719,95 +9399,11 @@ t_review_status_pass_says_the_round_and_what_was_fixed() {
   has "The Claude review passed on this run. It left no blocking comment."
   hasnt "Problems found"
 }
-# The workflow hands both modes the findings file.
-t_ci_review_status_gets_the_findings() {
-  out="$(job_block claude-review "$REVIEW_YML")"
-  has "FINDINGS: claude-review-findings.json"
-  has "SIGNAL_REVIEW: \${{ steps.outcome.outputs.state }}"
-  has "bash scripts/ship/pr-signal.sh blocked"
-}
-
-# pr-video: until a review has passed there is no video, and the check says so.
-t_video_waits_for_the_review_to_pass() {
-  video_fixture
-  twrite src/a.ts 'export const a = 2;'
-  status=0
-  out="$(cd "$T/repo" && PR_LABELS='risk:low,ready' PR_BODY='## Spec' bash "$VIDEO" main pr 2>&1)" || status=$?
-  [ "$status" = 1 ] || fail "status $status"
-  has "Waiting for the review to pass (no video until then)"
-  hasnt "mark it ready for review, or add"
-  hasnt "first non-empty line"
-  # Once the review has passed, the check passes whatever the video does: no
-  # link is a note (Derek, 1 Nov 2026: the video is best effort).
-  status=0
-  out="$(cd "$T/repo" && PR_LABELS='review-passed' PR_BODY='## Spec' bash "$VIDEO" main pr 2>&1)" || status=$?
-  video_note "first non-empty line of the PR body"
-  status=0
-  out="$(cd "$T/repo" && PR_LABELS='review-passed,risk:low' PR_BODY="$VIDEO_LINK" bash "$VIDEO" main pr 2>&1)" || status=$?
-  [ "$status" = 0 ] || fail "status $status"
-  # A banned file is still a problem, review or no review.
-  twrite qa-video/x.mp4 'x'
-  status=0
-  out="$(cd "$T/repo" && PR_LABELS='' PR_BODY='' bash "$VIDEO" main pr 2>&1)" || status=$?
-  [ "$status" = 1 ] || fail "status $status"
-  has "under qa-video/"
-  has "Waiting for the review to pass"
-  # The workflow hands it the labels.
-  out="$(cat "$PR_VIDEO_YML")"
-  has "PR_LABELS: \${{ join(github.event.pull_request.labels.*.name, ',') }}"
-}
 
 # ready-gate: the latest review passed and covers the head, or it says why not.
 tgate_state() {
   status=0
   out="$(PR=7 GH_TOKEN=t bash "$GATE_SH" check 2>&1)" || status=$?
-}
-t_ready_gate_passes_when_the_latest_review_covers_the_head() {
-  rs_pr h2 '' h1 h2
-  rs_runs h1 "success:passed:2026-10-27T10:05:00Z"
-  rs_runs h2
-  rs_commit h2 h1 docs/a.md
-  tgate_state
-  [ "$status" = 0 ] || fail "status $status"
-  has "ready-gate: success"
-  has "passed"
-  has "covers the head"
-}
-t_ready_gate_says_review_asked_for_changes() {
-  rs_pr h1
-  rs_runs h1 "success:passed:2026-10-27T10:05:00Z" "failure:changes requested:2026-10-27T10:30:00Z"
-  tgate_state
-  [ "$status" = 1 ] || fail "status $status"
-  has "ready-gate: failure"
-  has "Review asked for changes (round 1)"
-  has "Problems found"
-}
-t_ready_gate_waits_for_a_review() {
-  rs_pr h1
-  rs_runs h1
-  tgate_state
-  [ "$status" = 1 ] || fail "status $status"
-  has "Waiting for the Claude review"
-  rs_pr h2 '' h1 h2
-  rs_runs h1 "success:passed:2026-10-27T10:05:00Z"
-  rs_runs h2
-  rs_commit h2 h1 src/a.ts
-  tgate_state
-  [ "$status" = 1 ] || fail "status $status"
-  has "Waiting for the Claude review"
-  has "src/a.ts"
-  rs_pr h1
-  rs_runs h1 "failure:broke:2026-10-27T10:05:00Z"
-  tgate_state
-  [ "$status" = 1 ] || fail "status $status"
-  has "broke"
-  # Three rounds that asked for changes: a person has to look.
-  rs_pr h1
-  rs_runs h1 "failure:changes requested:2026-10-27T10:05:00Z" "failure:changes requested:2026-10-27T10:15:00Z" \
-    "failure:changes requested:2026-10-27T10:25:00Z"
-  tgate_state
-  [ "$status" = 1 ] || fail "status $status"
-  has "needs a person"
 }
 
 # pr-signal: a review that asked for changes is one pr-blocked comment, linking
@@ -9855,12 +9451,8 @@ t_signal_a_video_failure_while_the_review_is_not_green_is_quiet() {
   not_logged "comment-write"
 }
 t_ci_pr_signal_wakes_once_per_review() {
-  # The review run posts its own pr-blocked, because a pull_request_target
-  # run carries no pull request to look up from the run; pr-signal.yml has no
-  # blocked job of its own (a video failure is no blocker).
-  out="$(job_block claude-review "$REVIEW_YML")"
-  has "SIGNAL_WHAT: Claude review"
-  has "bash scripts/ship/pr-signal.sh blocked"
+  # pr-signal.yml has no blocked job of its own (a video failure is no
+  # blocker; the Claude review that posted one is off since 29 Nov 2026).
   out="$(cat "$SIGNAL_YML")"
   hasnt "pr-signal.sh blocked"
   # The blockers comment's round is review-state.sh's.
@@ -10357,31 +9949,6 @@ t_publish_makes_the_video_with_the_verdict() {
   has "made=true"
 }
 
-# A re-run of the pr-video check reuses its old event, whose labels are from
-# before the review passed. The live labels are what count, so the re-run after
-# the publish sees review-passed and the link, and goes green.
-t_video_a_rerun_reads_the_live_labels() {
-  video_fixture
-  twrite src/a.ts 'export const a = 2;'
-  video_wait_routes
-  local head link
-  head="$(real_git -C "$T/repo" rev-parse pr)"
-  link="https://$ATTACHMENT_HOST/pr-7-${head:0:7}.mp4"
-  run_page "1:$head:completed:success" >"$T/r/recruns"
-  pub_page "$(pub_title 7 "$head")|completed|success" >"$T/r/pubruns"
-  jq -n --arg b "$(printf '%s\n\n---\n\n## Spec\n' "$link")" '{body:$b, draft:false, labels:[{name:"review-passed"}]}' >"$T/r/pr"
-  export PR_LABELS='risk:high'
-  tvideo_wait '<!-- CI drops the explainer video link here -->'
-  [ "$status" = 0 ] || fail "status $status"
-  has "pr-video: ok"
-  # And live labels without the pass: still waiting, whatever the event said.
-  jq -n --arg b "$link" '{body:$b, draft:false, labels:[{name:"risk:high"}]}' >"$T/r/pr"
-  export PR_LABELS='review-passed'
-  tvideo_wait "$link"
-  [ "$status" = 1 ] || fail "status $status"
-  has "Waiting for the review to pass"
-}
-
 # --- Gus's review of #71 -------------------------------------------------------
 # After changes requested, a docs-only push or a merge of main buys nothing; nor does doubt.
 t_paid_trigger_a_covered_push_after_changes_requested_is_free() {
@@ -10434,25 +10001,6 @@ t_review_state_says_whether_a_push_after_changes_requested_is_covered() {
   has "state=stale-pass"
   has $'covered=\n'
 }
-# At the cap the gate neither promises nor waits for a review.
-t_ready_gate_at_the_cap_says_a_person_and_does_not_wait() {
-  local cap='"failure:changes requested:2026-10-27T10:05:00Z" "failure:changes requested:2026-10-27T10:15:00Z" "failure:changes requested:2026-10-27T10:25:00Z"'
-  rs_pr h2 '' h1 h2
-  eval "rs_runs h1 $cap \"success:passed:2026-10-27T10:35:00Z\""
-  rs_runs h2
-  rs_commit h2 h1 src/a.ts
-  tgate_state
-  [ "$status" = 1 ] || fail "status $status"
-  has "needs a person: no review starts on its own"
-  hasnt "The push starts a fresh review"
-  hasnt "looking again"
-  rs_pr h1
-  eval "rs_runs h1 $cap"
-  tgate_state
-  has "needs a person: no review starts on its own"
-  hasnt "push a fix"
-  hasnt "looking again"
-}
 # A needs-a-person note that cannot be posted fails the job.
 t_review_status_person_fails_loudly() {
   review_env
@@ -10477,25 +10025,6 @@ t_drop_label_takes_it_off_only_when_it_is_on() {
   route "/repos/derek-hobden/paper-golf/issues/7/labels" -
   run env SHIP_REPO=derek-hobden/paper-golf bash -c ". '$dir/lib.sh' && ship_drop_label 7 review-passed"
   [ "$status" = 1 ] || fail "refused status $status (want 1)"
-}
-# The review-passed label step, run as the workflow runs it: only a verdict
-# (passed or changes-requested) touches the label; broke, empty or anything
-# else leaves it (issue 75).
-t_review_label_step_acts_only_on_a_verdict() {
-  local step
-  step="$(awk '/- name: the review-passed label$/ {n = 1} n && /run: \|$/ {p = 1; next}
-    p && /^ {0,9}[^ ]/ {exit} p {print substr($0, 11)}' "$REVIEW_YML")"
-  routes
-  route "/repos/derek-hobden/paper-golf/issues/7/labels" '[{"name":"review-passed"}]'
-  for state in passed changes-requested broke '' unknown; do
-    : >"$FAKE_LOG"
-    (cd "$ROOT" && env STATE="$state" PR=7 APP_TOKEN=app GITHUB_REPOSITORY=derek-hobden/paper-golf \
-      bash -c "$step") >/dev/null 2>&1 || fail "state '$state' failed"
-    case "$state" in
-      passed | changes-requested) logged "--method DELETE /repos/derek-hobden/paper-golf/issues/7/labels/review-passed" ;;
-      *) not_logged "DELETE" ;;
-    esac
-  done
 }
 # AGENTS.md is never docs (lib.sh ship_is_doc_path), as in the git rule.
 t_review_state_an_agent_rules_commit_is_not_docs() {
@@ -10956,17 +10485,15 @@ tsteps() {
   out="$(cd "$T/repo" && PR_ACTOR="$1" PR_DRAFT="$2" PR_BODY="$3" PR_VIDEO_NEEDS_STEPS=1 \
     bash "$VIDEO" main pr 2>&1)" || status=$?
 }
-t_steps_a_missing_section_fails_fast() {
+# The Claude review is off (29 Nov 2026), so no video is filmed on its own: a
+# missing step is a note on a ready pull request, never a red.
+t_steps_a_missing_section_is_a_note() {
   video_fixture
   twrite src/a.ts 'export const a = 2;'
   tsteps someone false "$(printf '%s\n\n---\n\n## Summary\n\nNo steps here.\n' "$VIDEO_LINK")"
-  [ "$status" = 1 ] || fail "status $status"
-  has "pr-video: no ## How to see it section with a step in it"
-  # At once: the video link is never looked at, so nothing waits for it.
-  hasnt "first non-empty line"
-  # The same reason, once, as the check's annotation, with the next step.
-  [ "$(grep -c '^::error' <<<"$out")" = 1 ] || fail "not exactly one ::error:: line"
-  has "::error title=Why it failed::no ## How to see it section with a step in it Next: add a ## How to see it"
+  [ "$status" = 0 ] || fail "status $status"
+  has "no ## How to see it section with a step in it, so the video has no steps to film"
+  hasnt "::error"
 }
 t_steps_only_a_dash_or_a_comment_is_no_step() {
   video_fixture
@@ -10978,7 +10505,7 @@ t_steps_only_a_dash_or_a_comment_is_no_step() {
     "$(printf '%s\n\n---\n\n## How to see it\n\n<!-- open / -->\n*\n1.\n' "$VIDEO_LINK")" \
     "$(printf '%s\n\n---\n\n## How to see it\n' "$VIDEO_LINK")"; do
     tsteps someone false "$body"
-    [ "$status" = 1 ] || fail "status $status for: $body"
+    [ "$status" = 0 ] || fail "status $status for: $body"
     has "no ## How to see it section with a step in it"
   done
 }
@@ -11015,27 +10542,6 @@ t_steps_the_bots_are_exempt() {
   [ "$status" = 0 ] || fail "dependabot status $status"
   tsteps 'renovate[bot]' false 'Bumps vite.'
   [ "$status" = 0 ] || fail "renovate status $status"
-}
-t_steps_the_failure_holds_an_example() {
-  video_fixture
-  twrite src/a.ts 'export const a = 2;'
-  tsteps someone false "$VIDEO_LINK"
-  [ "$status" = 1 ] || fail "status $status"
-  has "## How to see it"
-  has "- open /?play=0&players=1&hole=1"
-  has "- click Roll"
-  has "- take a shot"
-  has "- expect Strokes 1"
-  has "A CI or logic change with no screen still writes steps"
-  has "read the blockers comment"
-  has "motion explainer"
-  # The example it prints passes the check it came from.
-  tsteps someone false "$(printf '%s\n\n---\n\n%s\n' "$VIDEO_LINK" "$(
-    # shellcheck source=scripts/ship/pr-body-sections.sh
-    . "$dir/pr-body-sections.sh"
-    printf '%s' "$SHIP_STEPS_EXAMPLE"
-  )")"
-  [ "$status" = 0 ] || fail "the example does not pass: status $status"
 }
 # The narration reads the same section the check does.
 t_steps_match_the_narration_heading() {
