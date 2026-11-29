@@ -31,6 +31,15 @@ SHIP_READY_LABEL="${SHIP_READY_LABEL:-ready}"
 # (exported, so shellcheck sees the scripts that source this file use it).
 export SHIP_MAX_ROUNDS=3
 
+# The Claude review is off (Derek, 29 Nov 2026: "gonna have to turn off the CI
+# code reviews, i cant afford it"). Off, no pull request event buys a review
+# (paid-trigger.sh), the Ready gate passes a ready pull request without one
+# (ready-gate.sh), and pr-video passes it with no video, since the video starts
+# only on a passed review (pr-video.sh). A by-hand dispatch of claude-review.yml
+# still runs one. Set this to `on` here to turn the review back on; the variable
+# exists so the tests can still prove the review path.
+SHIP_CLAUDE_REVIEW="${SHIP_CLAUDE_REVIEW:-off}"
+
 # The label the Golf Gus Bot app puts on when a Claude review passes, and the
 # one event that starts the explainer video's recording (review first, then the
 # video: AGENTS.md "Paid jobs").

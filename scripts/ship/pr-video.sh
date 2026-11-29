@@ -122,7 +122,11 @@ draft=0
 # review-passed label; anything else on a ready pull request is waiting.
 passed=0
 waiting=0
-if [ "$draft" = 0 ] && [ -n "${PR_LABELS+set}" ]; then
+if [ "$draft" = 0 ] && [ "$SHIP_CLAUDE_REVIEW" != on ]; then
+  # The review is off (lib.sh SHIP_CLAUDE_REVIEW), so no review passes and no
+  # video is made: a ready pull request stands as if it had passed, video none.
+  passed=1
+elif [ "$draft" = 0 ] && [ -n "${PR_LABELS+set}" ]; then
   case ",${PR_LABELS}," in
     *",$SHIP_REVIEW_PASSED_LABEL,"*) passed=1 ;;
     *) waiting=1 ;;
@@ -134,6 +138,9 @@ video_notes=''
 video_note() {
   video_notes="${video_notes}$1"$'\n'
 }
+if [ "$draft" = 0 ] && [ "$SHIP_CLAUDE_REVIEW" != on ]; then
+  video_note "the Claude review is turned off (scripts/ship/lib.sh SHIP_CLAUDE_REVIEW), so no explainer video is made"
+fi
 
 # The steps CI films (PR_VIDEO_NEEDS_STEPS=1, as pr-video.yml sets it): a ready
 # pull request with no `## How to see it` step fails here, at once, with an
@@ -209,7 +216,8 @@ link_note() {
   fi
 }
 
-if [ "$draft" = 0 ] && [ "$waiting" = 0 ]; then
+# With the review off no video is made, so there is no link to judge.
+if [ "$draft" = 0 ] && [ "$waiting" = 0 ] && [ "$SHIP_CLAUDE_REVIEW" = on ]; then
   link="$(link_note "${PR_BODY:-}")"
   [ -z "$link" ] || video_note "$link"
 fi

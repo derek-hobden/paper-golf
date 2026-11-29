@@ -313,6 +313,14 @@ the head is checked out or run, and it spends nothing.
 
 ## Paid jobs
 
+**The Claude review is turned off** (Derek, 29 Nov 2026: "gonna have to turn off the CI code reviews, i cant
+afford it"). `SHIP_CLAUDE_REVIEW` in `scripts/ship/lib.sh` is `off`: no pull request event buys a review
+(`paid-trigger.sh`), so no review passes and no explainer video is made either; `ready-gate` passes a ready pull
+request with no review to wait for, and `pr-video` passes it with no video (a committed video is still red, and a
+draft is still a draft). A pull request merges on `check`, `smoke` and Derek's approval. A by-hand dispatch of
+`claude-review.yml` still runs one review. Setting it back to `on` restores everything below as written
+(`test-ship.sh` cases `review_off_*`).
+
 Almost everything here runs on GitHub minutes and is free: `check`, `smoke`, `mutation`, `pr-video`,
 `ready-gate`. Two jobs are not — the **Claude review** and the **explainer video** (a Claude call, then an
 OpenRouter call for the voice). Both Claude calls, the review and the narration, run on `claude-sonnet-5-5`

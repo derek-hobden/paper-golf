@@ -88,6 +88,12 @@ if [ "$draft" = true ]; then
   answer no "the pull request is a draft"
 fi
 
+# The review is off (lib.sh SHIP_CLAUDE_REVIEW): nothing buys one, and with no
+# review to pass, nothing starts the video either. A dispatch above still does.
+if [ "$SHIP_CLAUDE_REVIEW" != on ]; then
+  answer no "the Claude review is turned off (scripts/ship/lib.sh SHIP_CLAUDE_REVIEW), so no review or video is bought"
+fi
+
 if [ "${PAID_FOR:-review}" = video ]; then
   if [ "$action" = labeled ] && [ "$label" = "$REVIEW_PASSED_LABEL" ]; then
     answer yes "the $REVIEW_PASSED_LABEL label was added"

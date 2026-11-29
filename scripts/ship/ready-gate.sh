@@ -91,6 +91,13 @@ decide() {
     return 0
   fi
 
+  # The review is off (lib.sh SHIP_CLAUDE_REVIEW): there is none to wait for.
+  if [ "$SHIP_CLAUDE_REVIEW" != on ]; then
+    verdict=success
+    summary="The Claude review is turned off (scripts/ship/lib.sh SHIP_CLAUDE_REVIEW), so there is no review to wait for. The pull request merges on the code checks, the tests and an approving review."
+    return 0
+  fi
+
   local answer state round why
   answer="$(GITHUB_OUTPUT='' bash "$here/review-state.sh")" || {
     verdict=failure
