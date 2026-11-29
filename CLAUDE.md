@@ -18,6 +18,9 @@ Read that first and follow it. Only the Claude-specific bits are below.
   so in the body. Nothing else depends on it — CI makes the explainer video as the app, not as the session.
 - `scripts/claude-review.mjs` is the pull-request reviewer. It reads `AGENTS.md`, `README.md` and `REVIEW.md`
   from the base commit as the rules; a change to those files changes what the review enforces.
+- The Claude review is turned off (Derek, 29 Nov 2026, cost; `SHIP_CLAUDE_REVIEW=off` in `scripts/ship/lib.sh`,
+  AGENTS.md "Paid jobs"): no review and no video run, and `ready-gate` and `pr-video` pass a ready pull request
+  without them. What follows applies only while it is back `on`.
 - Review first, then the video (AGENTS.md "Paid jobs"). When the review asks for changes, the wake is the app's
   `<!-- pr-blocked -->` line: read the **Problems found** comment it links to, fix each problem, push, and wait —
   the push starts the next round. Do not mark the pull request ready again to get around it. After 3 rounds the

@@ -143,6 +143,9 @@ setup() {
   mkdir -p "$FAKE_STATE"
   : >"$FAKE_LOG"
   export PATH="$dir/test-fakes:$PATH"
+  # The review path is what most cases prove; the ones about the review being
+  # off unset this themselves (lib.sh SHIP_CLAUDE_REVIEW, off on main).
+  export SHIP_CLAUDE_REVIEW=on
   unset VERCEL_TOKEN FAKE_GH_AUTH FAKE_GH_VIS FAKE_GH_PROTOCOL FAKE_CURL_FAIL FAKE_NPM_FAIL FAKE_NPM_FAIL_FROM \
     FAKE_GH_FAIL FAKE_GH_WRITE_FAIL FAKE_GH_MERGE_FAIL FAKE_GH_DISPATCH_FAIL FAKE_GH_ISSUE_LIST \
     GITHUB_RUN_ID GITHUB_OUTPUT \
@@ -9755,6 +9758,67 @@ t_video_waits_for_the_review_to_pass() {
   # The workflow hands it the labels.
   out="$(cat "$PR_VIDEO_YML")"
   has "PR_LABELS: \${{ join(github.event.pull_request.labels.*.name, ',') }}"
+}
+
+# The Claude review is off on main (Derek, 29 Nov 2026: the cost). Off, no
+# event buys a review or a video, the gate passes a ready pull request with no
+# review to wait for, and pr-video passes it with no video; a draft is still a
+# draft, a committed video is still red, and a by-hand dispatch still reviews.
+t_review_off_is_the_default() {
+  out="$(cat "$dir/lib.sh")"
+  has "SHIP_CLAUDE_REVIEW=\"\${SHIP_CLAUDE_REVIEW:-off}\""
+  # Unset, the trigger reads the default and buys nothing.
+  run env -u SHIP_CLAUDE_REVIEW PAID_EVENT=pull_request PAID_ACTION=ready_for_review PAID_DRAFT=false \
+    PAID_AUTHOR=someone PAID_HEAD_REPO=derek-hobden/paper-golf PAID_REPO=derek-hobden/paper-golf bash "$TRIGGER"
+  has "paid=no"
+  has "the Claude review is turned off"
+}
+t_review_off_buys_no_review_or_video() {
+  unset SHIP_CLAUDE_REVIEW
+  local a
+  for a in opened ready_for_review synchronize; do
+    tpaid "$a"
+    [ "$status" = 0 ] || fail "status $status for $a"
+    has "paid=no"
+    has "the Claude review is turned off"
+  done
+  tpaid labeled ready
+  has "paid=no"
+  PAID_FOR=video tpaid labeled review-passed
+  has "paid=no"
+  has "the Claude review is turned off"
+  # By hand from the Actions tab is still a person choosing to pay for one.
+  run env PAID_EVENT=workflow_dispatch bash "$TRIGGER"
+  has "paid=yes"
+}
+t_review_off_the_gate_passes_a_ready_pull_request() {
+  unset SHIP_CLAUDE_REVIEW
+  gate_api "$(gate_pr false)"
+  tgate
+  [ "$status" = 0 ] || fail "status $status"
+  has "ready-gate: success"
+  has "The Claude review is turned off"
+  gate_api "$(gate_pr true)"
+  tgate
+  [ "$status" = 1 ] || fail "draft status $status"
+  has "This pull request is a draft"
+}
+t_review_off_pr_video_passes_with_no_video() {
+  unset SHIP_CLAUDE_REVIEW
+  video_fixture
+  twrite src/a.ts 'export const a = 2;'
+  status=0
+  out="$(cd "$T/repo" && PR_LABELS='risk:low' PR_BODY='## Spec' PR_VIDEO_NEEDS_STEPS=1 bash "$VIDEO" main pr 2>&1)" || status=$?
+  [ "$status" = 0 ] || fail "status $status"
+  has "pr-video: ok"
+  has "the Claude review is turned off"
+  hasnt "Waiting for the review to pass"
+  hasnt "first non-empty line"
+  twrite qa-video/x.mp4 'x'
+  status=0
+  out="$(cd "$T/repo" && PR_LABELS='' PR_BODY='' bash "$VIDEO" main pr 2>&1)" || status=$?
+  [ "$status" = 1 ] || fail "committed video status $status"
+  has "under qa-video/"
 }
 
 # ready-gate: the latest review passed and covers the head, or it says why not.
