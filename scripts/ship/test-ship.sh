@@ -9766,9 +9766,12 @@ t_video_waits_for_the_review_to_pass() {
 # draft, a committed video is still red, and a by-hand dispatch still reviews.
 t_review_off_is_the_default() {
   out="$(cat "$dir/lib.sh")"
-  has 'SHIP_CLAUDE_REVIEW="${SHIP_CLAUDE_REVIEW:-off}"'
-  out="$(unset SHIP_CLAUDE_REVIEW; . "$dir/lib.sh"; echo "review=$SHIP_CLAUDE_REVIEW")"
-  has "review=off"
+  has "SHIP_CLAUDE_REVIEW=\"\${SHIP_CLAUDE_REVIEW:-off}\""
+  # Unset, the trigger reads the default and buys nothing.
+  run env -u SHIP_CLAUDE_REVIEW PAID_EVENT=pull_request PAID_ACTION=ready_for_review PAID_DRAFT=false \
+    PAID_AUTHOR=someone PAID_HEAD_REPO=derek-hobden/paper-golf PAID_REPO=derek-hobden/paper-golf bash "$TRIGGER"
+  has "paid=no"
+  has "the Claude review is turned off"
 }
 t_review_off_buys_no_review_or_video() {
   unset SHIP_CLAUDE_REVIEW
