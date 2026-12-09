@@ -1,1 +1,8 @@
 npx lint-staged
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  printf '%s\n' 'pre-commit secret scan requires gitleaks; install it (for example: brew install gitleaks, or from github.com/gitleaks/gitleaks) and retry.' >&2
+  exit 1
+fi
+
+gitleaks git --pre-commit --staged --redact --no-banner --verbose
