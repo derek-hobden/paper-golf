@@ -12,22 +12,10 @@ bl_clean_env() {
   unset BOT_OWNER BOT_WEBHOOK_URL BOT_WEBHOOK_KEY FACTORY_PING_URL FACTORY_PING_KEY ANTHROPIC_API_KEY
 }
 
-# bl_fd <repo-dir> -> path of the repo's fleet-defaults (.claude/ first, then root); dies if none.
-bl_fd() { bash "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/scripts/fleet/fleet-defaults.sh" --root "$1" path 2>/dev/null || bl_die "no .claude/fleet-defaults.json (or fleet-defaults.json) in $1"; }
-
-# bl_pin <fleet-defaults.json> <requested model or ""> <requested effort or ""> -> BL_MODEL BL_EFFORT
-bl_pin() {
-  local here; here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-  BL_MODEL="$(bash "$here/scripts/fleet/fleet-defaults.sh" --file "$1" model)" || bl_die "cannot read model from $1"
-  BL_EFFORT="$(bash "$here/scripts/fleet/fleet-defaults.sh" --file "$1" effort)" || bl_die "cannot read effort from $1"
-  [ -z "$2" ] || [ "$2" = "$BL_MODEL" ] || bl_die "--model $2 differs from fleet-defaults.json ($BL_MODEL). Edit fleet-defaults.json + run scripts/fleet/sync-defaults.sh instead."
-  [ -z "$3" ] || [ "$3" = "$BL_EFFORT" ] || bl_die "--effort $3 differs from fleet-defaults.json ($BL_EFFORT). Edit fleet-defaults.json + run scripts/fleet/sync-defaults.sh instead."
-}
-
 # bl_load_bot <repo-dir>: reads <repo>/.claude/bot-owner, loads that bot's env file, exports the three vars.
 bl_load_bot() {
   local owner bl_bdir f k v bl_h
-  bl_h="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/scripts/fleet/fleet-defaults.sh"
+  bl_h="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/scripts/fleet/bot-owner.sh"
   owner="$(bash "$bl_h" --root "$1" owner 2>&1)" || bl_die "$owner"
   bl_bdir="${FACTORY_BOTS_DIR:-$HOME/.config/factory-bots}"; f="$bl_bdir/$owner.env"
   [ -f "$f" ] || bl_die "bot settings file $f is missing (create it, chmod 600, with BOT_OWNER=$owner, BOT_WEBHOOK_URL, BOT_WEBHOOK_KEY)"

@@ -32,13 +32,12 @@ describe.skipIf(!hasTools("python3", "jq", "curl", "git", "shasum"))("fleet temp
   it.each([
     "bot-ping",
     "auto-approve",
-    "check-model-effort",
     "no-main-without-pr",
     "review-verdict-ping",
-    "sync-defaults",
     "launch-cloud",
     "launch-local",
     "claude-dir-only",
+    "bot-owner",
   ])(
     "%s.test.sh passes",
     (name) => {

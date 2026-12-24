@@ -849,17 +849,16 @@ t_ci_no_branch_or_pr_preview_deploys() {
 # Change 2: every PR is reviewed by Claude against the repo rules. The job is a
 # required check. The workflow file and the reviewer script are the copies on main.
 # Every CI job that calls Claude runs on Claude Sonnet 5.5 (Derek, 1 Nov 2026:
-# Opus costs too much right now): the review, at high effort, and the narration.
-t_review_runs_on_sonnet_at_high_effort() {
+# Opus costs too much right now): the review, with no effort set, and the narration.
+t_review_runs_on_sonnet_and_sets_no_effort() {
   out="$(cat "$ROOT/scripts/claude-review.mjs")"
   has "export const MODEL = 'claude-sonnet-5-5';"
   hasnt "claude-opus"
   proves "The review runs on Claude Sonnet 5.5"
-  has "export const EFFORT = 'high';"
-  has "output_config: { effort: EFFORT }"
+  hasnt "effort:"
   has "const MAX_OUTPUT_TOKENS = 32_000;"
   hasnt "thinking: {"
-  proves "At high effort, with no thinking field"
+  proves "With no effort and no thinking field"
   out="$(cat "$dir/pr-video-script.sh")"
   has 'MODEL="claude-sonnet-5-5"'
   proves "The narration stays on Claude Sonnet 5.5"
