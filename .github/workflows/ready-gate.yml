@@ -1,28 +1,26 @@
 name: Ready gate
 
-# The required check that costs nothing. The Claude review runs only when a
-# pull request is marked ready, so a push after the review leaves a commit with
-# no review of its own — and a per-commit required check would then wait for
-# ever. This job reads the pull request instead and asks the question that
-# actually matters: has the review passed since this pull request was last
-# marked ready? (scripts/ship/ready-gate.sh, AGENTS.md "Paid jobs".)
+# The required check that costs nothing. Until 29 Nov 2026 it waited for a paid
+# Claude review to pass since the pull request was last marked ready; Derek
+# turned the review off to cut API spend, so it now asks one question: is the
+# pull request ready for review? A draft is red on purpose; a fork or a
+# dependabot/renovate pull request passes. Derek's Approve review and the other
+# required checks still gate the merge. (scripts/ship/ready-gate.sh, AGENTS.md
+# "Paid jobs".)
 #
 # It runs on every pull request event, including a push, and spends nothing: a
-# handful of reads and no model call. A draft is red on purpose.
+# handful of reads and no model call.
 #
-# pull_request_target, so the file is the default branch's and a pull request
-# cannot rewrite its own gate. Nothing from the head is checked out or run.
+# `pull_request`, like check, smoke and pr-video: this file and the script are
+# the pull request's own copy, with a read-only token and no secret. (It was
+# pull_request_target, which GitHub blocks in public repositories since 2 Dec
+# 2026.) A pull request that rewrote this gate would gain nothing: GitHub itself
+# refuses to merge a draft, and Derek's Approve review is not this job's to give.
 #
-# The ready mark starts this check and the Claude review at once, so while a
-# review run for the head is queued or in progress the check waits for it
-# (15 s, doubling to 60 s, 10 minutes at most) instead of going red. When the
-# review finishes it re-runs this workflow's failed or cancelled run for the
-# head (scripts/ship/rerun-failed.sh, on its own GITHUB_TOKEN), so the original
-# red turns green rather than staying in the rollup. The dispatch is that
-# step's fallback when there is no run to re-run, and stays for by-hand use: it
-# records the fresh verdict on the pull request's head commit.
+# The dispatch stays for by-hand use: it runs on main and records the verdict on
+# the pull request's head commit, so only that job may write a check run.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, labeled, unlabeled, edited]
     branches: [main]
   workflow_dispatch:
@@ -46,31 +44,45 @@ concurrency:
       github.run_attempt != '1' && format('-attempt-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
-# actions: read to see whether a Claude review run for the head is in flight.
 permissions:
   contents: read
-  checks: write
-  actions: read
+  pull-requests: read
 
 jobs:
   ready-gate:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      github.event.pull_request.base.ref == 'main'
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    # Up to 10 minutes waiting for a review in flight, and room to spare.
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 1
-      # On a pull request this job's own status is the check. On a dispatch it
-      # runs on main, so the verdict is recorded on the pull request's head
-      # instead and this step must not fail the run.
-      - name: has the review passed since this was last marked ready
+          persist-credentials: false
+      - name: is this pull request ready for review
         env:
           GH_TOKEN: ${{ github.token }}
           SHIP_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number || inputs.pr }}
-        run: bash scripts/ship/ready-gate.sh ${{ github.event_name == 'workflow_dispatch' && 'report' || 'check' }}
+          PR: ${{ github.event.pull_request.number }}
+        run: bash scripts/ship/ready-gate.sh check
+
+  record:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: record the verdict on the pull request's head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHIP_REPO: ${{ github.repository }}
+          PR: ${{ inputs.pr }}
+        run: bash scripts/ship/ready-gate.sh report
