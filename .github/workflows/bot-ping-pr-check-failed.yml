@@ -5,9 +5,8 @@
 name: bot-ping-pr-check-failed
 on:
   workflow_run:
-    # Paper Golf: CI (pull_request) and Claude review (pull_request_target, so main's copy of the review
-    # runs against the pull request; its run still carries the pull request's head branch and sha).
-    workflows: ["CI", "Claude review"]   # EDIT per repo
+    # Paper Golf: CI (pull_request). The Claude review is off since 29 Nov 2026.
+    workflows: ["CI"]   # EDIT per repo
     types: [completed]
 # Per-repo config (Derek 1 Nov 14:38): only bot PRs ping. A PR pings when its author is in BOT_AUTHORS
 # or its head branch starts with one of BOT_BRANCH_PREFIXES. Human PRs never ping.

@@ -6,24 +6,25 @@ name: PR video tidy
 # this workflow only calls it with the closing event's body and final head sha.
 # Merged and closed-unmerged are treated the same, and in doubt it deletes nothing.
 #
-# pull_request_target runs this file from the default branch, and the checkout
-# below is the default branch too, so the script that runs is main's: nothing
-# from the head is checked out or run, and a pull request can rewrite neither
-# this workflow nor the tidy-up. (The same reasoning as
-# .github/workflows/owner-approval.yml.) The body is untrusted text, so it only
-# ever reaches the script through env, never the run line.
+# The checkout below is the default branch, so the script that runs is main's and
+# nothing from the head is checked out or run. This file is `pull_request`, so it
+# is the pull request's own copy (GitHub blocks pull_request_target in public
+# repositories since 2 Dec 2026), which is why it holds no secret: its one token
+# can do no more than the branch's author, who has Contents write already, and a
+# fork's is read-only. The body is untrusted text, so it only ever reaches the
+# script through env, never the run line.
 #
 # No repository secret is used, and no app token is minted: the job's own
 # github.token with contents: write and nothing else is enough, because the
 # job's one write is DELETE releases/assets/<id>, which Contents write covers.
 # A fork's close is skipped (forks get no video), so a fork never gets that
-# token. A Dependabot close gets a read-only token on pull_request_target, but a
+# token. A Dependabot close gets a read-only token too, but a
 # Dependabot pull request gets no video either, so the script stops in doubt
 # before any delete.
 #
 # It spends nothing: a handful of API calls, no model and no voice.
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
     branches: [main]
 

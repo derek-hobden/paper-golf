@@ -21,14 +21,14 @@ Work the sections in order: a secret missing at step 4 fails a job that step 3 t
 | File | What it does | Needed for |
 | --- | --- | --- |
 | `ci.yml` | `check` + `smoke` on every pull request and every push to main; the normal and the emergency dispatch; uploads the deploy request | always |
-| `ready-gate.yml` | the free required check: did the latest review since the last ready mark pass, and does it cover the head | always |
-| `claude-review.yml` | the Claude review, on a ready mark and on a push after it asked for changes or a code push after a pass, at most 3 rounds (**paid**); keeps the findings, writes the problems list, adds `review-passed` on a pass | always |
-| `pr-video.yml` | the explainer video check: red for a video committed to the pull request and until the Claude review passes, then green, video or none (the video is best effort; what is wrong with it is a note in the step summary) | always |
+| `ready-gate.yml` | the free required check: is the pull request ready for review (a draft is red) | always |
+| `pr-video.yml` | the explainer video check: red for a video committed to the pull request, otherwise green, video or none (the video is best effort; what is wrong with it is a note in the step summary) | always |
 | `pr-video-record.yml` | films the `## How to see it` steps once the `review-passed` label goes on; runs the pull request's code and holds no secret | always |
 | `pr-video-publish.yml` | narrates, uploads the mp4 to this month's video shelf (a `pr-videos-YYYY-MM` prerelease) and writes the link into the body; holds the secrets, never runs the head (**paid**) | always |
 | `pr-video-restore.yml` | when a body edit drops the video link, puts back a link CI published for this pull request; main's copy, never runs the head | always |
 | `pr-video-tidy.yml` | when a pull request closes, deletes its superseded videos from the shelves and keeps the linked one; main's copy, never runs the head | always |
-| `owner-approval.yml` | the `approved` label becomes the app's APPROVE review; a push drops it | always |
+| `approval-signal.yml` | hears the `approved` label and a push, with no permission and no secret, so that its run starts `owner-approval.yml` (GitHub blocks `pull_request_target` in public repositories) | always |
+| `owner-approval.yml` | the `approved` label becomes the app's APPROVE review; a push drops it; main's copy, on `workflow_run` | always |
 | `pr-signal.yml` | the one `<!-- pr-ready -->` comment and the one PR blockers comment (`<!-- pr-blocked -->`: every blocker on the head, with its reason and next step) a watcher reads | always |
 | `auto-merge.yml` | turns GitHub's squash auto-merge on when a pull request opens | always |
 | `update-branches.yml` | brings auto-merge pull requests up to date when main moves, one run at a time, oldest first, on the app's token so the pull request's own checks run (nothing dispatched) | always |
@@ -46,7 +46,7 @@ Copy the whole directory. The workflows call these by path, and `test-ship.sh` i
 | shared | `lib.sh` (**edit it**: see section 2), `retry.sh`, `container-chrome.sh` |
 | the checks | `check.sh`, `test-touch.sh`, `diff-cover.sh`, `mutate.sh`, `report-flaky.sh`, `check-summary.sh` (a failing required check's reason and next step, as its step summary and one `::error::` line) |
 | the paid decision and the gate | `paid-trigger.sh`, `ready-gate.sh`, `review-status.sh`, `review-state.sh` (where the review stands: the round, and whether a pass still covers the head), `rerun-failed.sh` (re-runs the gate's or the video check's own failed run for the head once the review or the video is done, on that job's `GITHUB_TOKEN` with `actions: write`) |
-| approval and merge | `owner-approve.sh`, `auto-merge.sh`, `pr-risk.sh`, `update-pr-branches.sh`, `pr-refresh-fields.sh` |
+| approval and merge | `approval-event.sh` (what an approval signal was about, from GitHub's own record), `owner-approve.sh`, `auto-merge.sh`, `pr-risk.sh`, `update-pr-branches.sh`, `pr-refresh-fields.sh` |
 | the signal | `pr-signal.sh`, `pr-blockers.sh` (the PR blockers comment) |
 | the explainer video | `pr-video.sh`, `pr-body-sections.sh` (the `## How to see it` steps the check requires), `pr-video-record.sh`, `pr-video-evidence.sh` (the real runs a walkthrough names, recorded in a terminal with a read-only token for the evidence clips, played back with the `@xterm/xterm` dev dependency), `pr-video-script.sh`, `pr-video-narrate.sh`, `pr-video-join.sh`, `pr-video-mux.sh`, `pr-video-beats.sh` (beat mode: each scene held for its own paragraph of narration), `install-ffmpeg.sh` (the pinned static ffmpeg both publish jobs use), `pr-video-audio-gate.sh` (with its helper `pr-video-audio-gate.py` and its hash-pinned `audio-gate-requirements.txt`), `pr-video-upload.sh`, `pr-video-body.sh`, `pr-video-publish.sh`, `review-findings.sh` (proves a passed review before the video spends: the artifact's workflow and event, blocking 0, the commit), `pr-video-card.sh` (the verdict card), `pr-video-tidy.sh`, `pr-video-restore.sh` |
 | deploy | `deploy-gate.sh`, `deploy-summary.sh`, `deploy-batch.sh`, `start-deploy.sh`, `read-ci-run.sh`, `reconcile-ci.sh`, `same-tree.sh`, `pipeline-failure.sh`, `wait-for-next-stage.sh` |
@@ -144,7 +144,7 @@ personal key.
 
 | Secret | Used by | Without it |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY` | `claude-review.yml`, the video's narration script | the review job fails and says which secret is missing |
+| `ANTHROPIC_API_KEY` | the video's narration script | no narration, so no video; nothing else needs it |
 | `OPENROUTER_API_KEY` | the video's voice (`pr-video-narrate.sh`) | the publish workflow's `make` job fails before it spends anything |
 | `GOLF_GUS_APP_ID` | auto-merge, owner approval, the signal, the video body edit | those jobs fail in plain English |
 | `GOLF_GUS_APP_KEY` | the same (the app's PEM private key) | the same |
@@ -207,7 +207,7 @@ The review and the narration call the Anthropic Messages API with `ANTHROPIC_API
 Coding sessions are not CI, and the repo has no say in which AI tool, model or settings a developer uses. For
 Claude Code's hooks, copy `.claude/settings.json` and `scripts/claude-hooks/`.
 
-The review model is pinned exactly in `scripts/claude-review.mjs` (`claude-sonnet-5-5` at high effort, no thinking field).
+The review model is pinned exactly in `scripts/claude-review.mjs` (`claude-sonnet-5-5`, no effort and no thinking field).
 The narration model is pinned exactly in `pr-video-script.sh` (`claude-sonnet-5-5`, no thinking field, no fallback). The
 voice is OpenRouter (`OPENROUTER_API_KEY`), whose model and voice are pinned in `pr-video-narrate.sh` and
 are not overridable. The audio gate (`pr-video-audio-gate.sh`) needs no key and runs in a job with no secret:

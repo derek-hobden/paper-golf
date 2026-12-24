@@ -16,12 +16,9 @@ Read that first and follow it. Only the Claude-specific bits are below.
   `POST /app/installations/<id>/access_tokens`, so `scripts/gh-as-gus.sh` fails there with
   `GitHub refused the installation token (HTTP 403)`. Open the pull request on the credentials you have and say
   so in the body. Nothing else depends on it — CI makes the explainer video as the app, not as the session.
-- `scripts/claude-review.mjs` is the pull-request reviewer. It reads `AGENTS.md`, `README.md` and `REVIEW.md`
-  from the base commit as the rules; a change to those files changes what the review enforces.
-- Review first, then the video (AGENTS.md "Paid jobs"). When the review asks for changes, the wake is the app's
-  `<!-- pr-blocked -->` line: read the **Problems found** comment it links to, fix each problem, push, and wait —
-  the push starts the next round. Do not mark the pull request ready again to get around it. After 3 rounds the
-  automatic reviews stop and a person decides.
+- The Claude pull-request review is off (Derek, 29 Nov 2026: to cut API spend). Its workflow is deleted;
+  `scripts/claude-review.mjs` stays, unused. A ready pull request merges on the required checks and Derek's
+  Approve review, and gets no video (AGENTS.md "Paid jobs").
 - The PR video is best effort and never a reason to hold a pull request (AGENTS.md "PR explainer videos", Derek,
   1 Nov 2026). Never re-run or remake a video to get a merge through: once the review has passed, `pr-video` is
   green whatever the video did, and a missing, failed or stale video is only a note in the step summary. If the
