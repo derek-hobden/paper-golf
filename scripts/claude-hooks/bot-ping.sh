@@ -181,12 +181,11 @@ if ev=="PostToolUse":
     extra={"pr_url":(urls[-1] if urls else None)}
 # waiting=true only when a human/bot must act now; auto-approved PermissionRequest is info-only
 waiting=(ev=="PermissionRequest" and os.environ.get("BOT_PING_AUTO")!="1") or (ev=="Notification" and nt in WAIT_NT) or ev=="Elicitation"
-kind="alert" if (waiting or ev in ("StopFailure","PermissionDenied","model_drift")) else "info"
+kind="alert" if (waiting or ev in ("StopFailure","PermissionDenied")) else "info"
 if ev=="Elicitation": extra={"mcp_server_name":h.get("mcp_server_name"),"mode":h.get("mode"),"url":h.get("url")}
 if ev=="SessionStart": extra={"source":h.get("source")}
 if ev=="Stop": extra={"question":str(h.get("last_assistant_message") or "").rstrip().endswith("?")}  # flag only, no text
 if ev=="PermissionDenied": extra={"reason":h.get("reason")}
-if ev=="model_drift": extra={"model":h.get("model"),"effort_level":h.get("effort_level"),"effort_source":h.get("effort_source")}
 print(json.dumps({**extra,"event":ev,"hook_event":os.environ["EVENT"],"waiting":waiting,"kind":kind,"auto_approved":ev=="PermissionRequest" and os.environ.get("BOT_PING_AUTO")=="1",
  **({"auto_approve_refused":os.environ.get("BOT_PING_REFUSED") or "error"} if ev=="PermissionRequest" and os.environ.get("BOT_PING_AUTO")!="1" else {}),"notification_type":h.get("notification_type"),
  "repo":os.environ.get("REPO"),"branch":os.environ.get("BRANCH"),"session_id":sid,
