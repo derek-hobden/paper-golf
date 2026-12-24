@@ -23,12 +23,11 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /**
- * The only model id, and how hard it thinks: Claude Sonnet 5.5 at high effort (Derek, 1 Nov 2026:
- * the reviews cost too much). Sonnet 5.5 thinks adaptively when no thinking field is sent, and a
- * thinking field is never sent (disabling it is refused), so the effort is set here, explicitly.
+ * The only model id: the API rejects a call without one (Derek, 1 Nov 2026: Sonnet, the reviews cost
+ * too much). No thinking field is sent (disabling it is refused) and no effort either, so the model's
+ * own default applies (Derek, 24 Dec 2026).
  */
 export const MODEL = 'claude-sonnet-5-5';
-export const EFFORT = 'high';
 
 /**
  * The review reads the whole diff. This is only a safety backstop: a diff over it is too big to
@@ -45,7 +44,7 @@ const API_URL = 'https://api.anthropic.com/v1/messages';
 
 const API_VERSION = '2023-06-01';
 
-// Room for high effort's thinking as well as the verdict: thinking spends from the same budget,
+// Room for the model's thinking as well as the verdict: thinking spends from the same budget,
 // and an answer cut off at max_tokens is said as such and never parsed as a verdict.
 const MAX_OUTPUT_TOKENS = 32_000;
 
@@ -794,7 +793,6 @@ export async function review(options) {
         body: JSON.stringify({
           model: MODEL,
           max_tokens: MAX_OUTPUT_TOKENS,
-          output_config: { effort: EFFORT },
           system: SYSTEM,
           messages: [{ role: 'user', content: prompt }],
         }),
