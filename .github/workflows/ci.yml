@@ -183,6 +183,10 @@ jobs:
           PR_ACTOR: ${{ github.event.pull_request.user.login || steps.fields.outputs.author }}
           BASE: ${{ github.event.pull_request.base.sha || steps.fields.outputs.base }}
         run: bash scripts/ship/test-touch.sh "$BASE" HEAD
+      # Every file names this product only. The check keeps the names as hashes and prints file and line.
+      - name: own product only
+        id: product
+        run: node scripts/ci/own-product-check.mjs
       # Editing a pull request's text never re-runs the full check (fleet template, scripts/ci/check-pr-triggers.mjs):
       # only these small jobs, which read the pull request's text or state and run no code check, may take `edited`.
       - name: pr triggers
@@ -219,6 +223,7 @@ jobs:
         if: failure()
         env:
           TOUCH: ${{ steps.touch.outcome }}
+          PRODUCT: ${{ steps.product.outcome }}
           TRIGGERS: ${{ steps.triggers.outcome }}
           INSTALL: ${{ steps.install.outcome }}
           SUITE: ${{ steps.suite.outcome }}
@@ -230,6 +235,9 @@ jobs:
           if [ "$TOUCH" = failure ]; then
             why='the "tests cover src changes" step failed: a change to src/ comes with a change under tests/ or e2e/'
             next="add or change a test for the src change, run \`npm run check\`, and push (AGENTS.md, Changed src needs a test)."
+          elif [ "$PRODUCT" = failure ]; then
+            why='the "own product only" step failed: a file names another product (the step prints the file and line)'
+            next="take the name out, run \`node scripts/ci/own-product-check.mjs\`, and push."
           elif [ "$TRIGGERS" = failure ]; then
             why='the "pr triggers" step failed: a workflow that is not one of the PR-text jobs runs on `edited`'
             next="drop \`edited\` from that workflow's pull_request types (or, for a job that only reads the pull request's text, add it to PR_TEXT_WORKFLOWS in ci.yml), run \`npm run check\`, and push."

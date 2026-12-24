@@ -1,6 +1,6 @@
 /**
- * Claude Code sessions in this repo run without permission prompts (Derek, 1 Nov 2026; the fleet template,
- * from RuckBee PRs 473 to 478): .claude/settings.json sets bypassPermissions and has no `ask` list, so the
+ * Claude Code sessions in this repo run without permission prompts (Derek, 1 Nov 2026; from the fleet
+ * template): .claude/settings.json sets bypassPermissions and has no `ask` list, so the
  * deny list is the only thing between an agent and a push to main, a merge, a production promote by hand
  * or a live database. Every wait, idle, stop or failure pings the owning bot through
  * scripts/claude-hooks/bot-ping.sh instead of sitting on a prompt nobody sees, and in a cloud session

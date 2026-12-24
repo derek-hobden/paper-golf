@@ -5,7 +5,7 @@
  * A fork's close gets no secret on pull_request, and its job then skips. The workflow checks
  * nothing out and runs nothing from the pull request: it reads only the event payload, inlines the bot
  * filter (kept identical to scripts/ci/is-bot-pr.sh by a test below) and posts with curl. Ported from the
- * fleet template's RuckBee tests. Harness: tests/bot-ping-harness.ts.
+ * fleet template's tests. Harness: tests/bot-ping-harness.ts.
  */
 
 import { rmSync, writeFileSync } from 'node:fs';

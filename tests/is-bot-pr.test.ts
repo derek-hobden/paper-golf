@@ -2,7 +2,7 @@
  * scripts/ci/is-bot-pr.sh: the one bot-PR filter the bot pings share (bot-ping-pr-check-failed.yml and the
  * GitHub-event pings). A PR is a bot's when its author is one of the bot logins (BOT_LOGINS, comma- or
  * space-separated, and the older BOT_AUTHORS) or its head branch starts with one of BOT_BRANCH_PREFIXES;
- * exit 0 for a bot PR, 1 otherwise, nothing printed. Ported from the fleet template (RuckBee PR 476).
+ * exit 0 for a bot PR, 1 otherwise, nothing printed. Ported from the fleet template.
  */
 
 import { writeFileSync } from 'node:fs';
