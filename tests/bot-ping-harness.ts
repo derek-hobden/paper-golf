@@ -1,6 +1,6 @@
 /**
  * Shared plumbing for the GitHub-event bot ping tests (tests/bot-ping-*.test.ts), ported from the fleet
- * template's RuckBee tests (scripts/__tests__/bot-ping-harness.ts there).
+ * template's tests (scripts/__tests__/bot-ping-harness.ts there).
  *
  * Each workflow's run scripts are extracted from the YAML (as text: the repo has no YAML parser) and run
  * as GitHub runs them: `bash -e`, the workflow env, the step's env with real-looking values for its

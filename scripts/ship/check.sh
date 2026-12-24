@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Run every check CI runs before a deploy (.github/workflows/ci.yml), on this
-# machine, once: the "checking" stage. The same step in breez, medifinder and
-# ruckbee. Never pushes, never deploys.
+# machine, once: the "checking" stage. Never pushes, never deploys.
 #
 #   bash scripts/ship/check.sh
 #
@@ -9,7 +8,7 @@
 # the scripts/ship cases, build), then `npm run smoke` (Playwright against the
 # build), then actionlint on the workflows when it is installed.
 set -euo pipefail
-case "${1:-}" in -h | --help) sed -n '2,10p' "$0"; exit 0 ;; esac
+case "${1:-}" in -h | --help) sed -n '2,9p' "$0"; exit 0 ;; esac
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/ship/lib.sh
 . "$here/lib.sh"
