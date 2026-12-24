@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # When main moves, bring every open auto-merge pull request that is behind main
 # up to date, on the Golf Gus app token (GH_TOKEN). The update is the app's, so
-# it starts the pull request's own pull_request and pull_request_target runs —
+# it starts the pull request's own pull_request runs —
 # the ones its head rollup counts — and nothing is dispatched. (An update made
 # with GITHUB_TOKEN started them too, but GitHub has held runs that
 # github-actions[bot] triggers as action_required until a writer approves them

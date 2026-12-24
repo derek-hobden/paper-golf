@@ -1,12 +1,12 @@
 # Pings the owning bot when one of its pull requests is closed without merging.
-# pull_request_target runs this file from the default branch, with the repo's secrets, even for a
-# fork. So the job checks nothing out and runs nothing from the pull request: it reads only the
+# `pull_request`, like bot-ping-pr-opened.yml: a fork's close gets no secret, so it skips, and no bot
+# opens one from a fork. The job checks nothing out and runs nothing from the pull request: it reads only the
 # event payload (GITHUB_EVENT_PATH), and the bot filter is inlined here, the same test as
 # scripts/ci/is-bot-pr.sh (tests/bot-ping-pr-closed.test.ts keeps them identical).
 # A merged PR never pings (the job does not even start: see `if:`).
 name: bot-ping-pr-closed
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
 # Per-repo config: only bot PRs ping. A PR pings when its author is in BOT_AUTHORS or its head
 # branch starts with one of BOT_BRANCH_PREFIXES. Human PRs never ping.
