@@ -10,7 +10,7 @@
 # (space-separated) is still read and merged in. BOT_BRANCH_PREFIXES defaults
 # to "claude/" only when unset (set it to "" to disable branch matching).
 # Shared by every bot-ping-*.yml workflow except bot-ping-pr-closed.yml, which
-# runs on pull_request_target, checks nothing out and inlines the same test.
+# checks nothing out and inlines the same test.
 set -f # a login like your-bot-login[bot] is not a glob
 author="${1:-}"
 branch="${2:-}"

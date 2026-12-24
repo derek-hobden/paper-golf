@@ -1,0 +1,28 @@
+name: Approval signal
+
+# Says that something happened on a pull request that owner approval cares about:
+# the `approved` label going on, or a push. Nothing more: no secret, no
+# permission, no checkout, and no word on what it was. Its run finishing starts
+# .github/workflows/owner-approval.yml on workflow_run, which runs main's copy
+# and reads what happened from GitHub (scripts/ship/approval-event.sh).
+#
+# It is `pull_request` because GitHub blocks pull_request_target in public
+# repositories since 2 Dec 2026. This file is the pull request's own copy, so
+# nothing here may ever be trusted, or be handed a secret. AGENTS.md "Owner
+# approval".
+#
+# No concurrency group: a run that is cancelled is an approval nobody hears.
+on:
+  pull_request:
+    types: [labeled, synchronize]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  signal:
+    if: github.event.action == 'synchronize' || github.event.label.name == 'approved'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "Owner approval reads this pull request next."
