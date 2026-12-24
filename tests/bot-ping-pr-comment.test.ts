@@ -3,7 +3,7 @@
  * with a one-line snippet of at most 280 characters; priority high for the commenters in
  * BOT_PRIORITY_COMMENTERS). A comment on a plain issue, by a Bot account, a [bot] login or a BOT_AUTHORS
  * login, or on a human's PR never pings. issue_comment carries no head branch, so the workflow reads it
- * (and the author) from the pull request with the job's token. Ported from the fleet template's RuckBee
+ * (and the author) from the pull request with the job's token. Ported from the fleet template's
  * tests. Harness: tests/bot-ping-harness.ts.
  */
 

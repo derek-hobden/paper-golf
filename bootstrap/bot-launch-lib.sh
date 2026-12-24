@@ -1,6 +1,6 @@
 # Sourced by launch-cloud.sh and launch-local.sh (bash 3.2 safe, python3 only, no jq).
-# Per-bot launch settings (Flo, 2 Nov 2026): a Breez (Bob) session pinged Gus's webhook at 11:09 Dubai because it
-# inherited Gus's shell env. Now every launch: drops inherited BOT_*/FACTORY_PING_*/ANTHROPIC_API_KEY, loads ONLY
+# Per-bot launch settings (Flo, 2 Nov 2026): one bot's session pinged another's webhook because it
+# inherited the other's shell env. Now every launch: drops inherited BOT_*/FACTORY_PING_*/ANTHROPIC_API_KEY, loads ONLY
 # ~/.config/factory-bots/<owner>.env for the repo's .claude/bot-owner, and refuses (exit 5) on any mismatch.
 # Never prints or logs the URL or key values.
 bl_die() { echo "launch refused: $*" >&2; exit 5; }

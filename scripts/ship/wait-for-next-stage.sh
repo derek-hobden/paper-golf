@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Where is a pushed paper-golf commit in the pipeline? Read-only: polls GitHub
-# CI and the one Vercel project, never triggers a build. The same command as in
-# breez, medifinder and ruckbee, for one Vercel project (preview + production).
+# CI and the one Vercel project (preview + production), never triggers a build.
 #
 #   bash scripts/ship/wait-for-next-stage.sh <sha>                  # the stage now
 #   bash scripts/ship/wait-for-next-stage.sh <sha> --from <stage>   # block until it moves on
@@ -22,7 +21,7 @@
 # nine minutes with "no change yet" (agent shells time out at ten): then run the
 # printed next: command again. Post the card only when it changed.
 set -euo pipefail
-case "${1:-}" in -h | --help | '') sed -n '2,23p' "$0"; exit 0 ;; esac
+case "${1:-}" in -h | --help | '') sed -n '2,22p' "$0"; exit 0 ;; esac
 dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/ship/lib.sh
 . "$dir/lib.sh"

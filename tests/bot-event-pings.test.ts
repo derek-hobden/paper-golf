@@ -2,7 +2,7 @@
  * Bot event pings: the owning bot hears about a failed check on a bot's pull request
  * (bot-ping-pr-check-failed.yml) and about every staging and production deploy result (the last step
  * of deploy.yml's `staging-deploy` and `production` jobs, through scripts/ci/bot-event-ping.sh).
- * Ported from the fleet template's RuckBee test (scripts/__tests__/bot-event-pings.test.ts there).
+ * Ported from the fleet template's test (scripts/__tests__/bot-event-pings.test.ts there).
  *
  * Contract:
  *   - no BOT_WEBHOOK_URL / BOT_WEBHOOK_KEY: skipped, exit 0, nothing posted
@@ -13,7 +13,7 @@
  *   - the PR ping fires only for a failed CI or Claude review run on a pull request whose author is a
  *     bot login or whose branch has a bot prefix (scripts/ci/is-bot-pr.sh, shared with the other bot
  *     pings); a human's PR never pings. It sends pr_url when the run names its pull request, and the
- *     failing job names next to the workflow's (RuckBee PR 477: workflow pr-text, job pr-title), read
+ *     failing job names next to the workflow's (say workflow pr-text, job pr-title), read
  *     from the run's jobs.
  *
  * The scripts run as black boxes (the workflow steps extracted from the YAML) against a fake `curl` and
@@ -530,7 +530,7 @@ describe('bot-ping-pr-check-failed.yml', () => {
     });
   });
 
-  it('names the failing job as well as the workflow (RuckBee PR 477: pr-text failed in pr-title)', () => {
+  it('names the failing job as well as the workflow (pr-text failed in pr-title)', () => {
     const r = runPing({
       author: 'derek-hobden',
       branch: 'claude/throwaway',
@@ -701,7 +701,7 @@ describe('bot-ping-pr-check-failed.yml', () => {
     });
   });
 
-  it("a real failed pr-text run (RuckBee PR 477's case) names its failing job pr-title", () => {
+  it("a real failed pr-text run names its failing job pr-title", () => {
     const r = runFixture('workflow_run.completed.failure.pr-text.json');
     expect(r.status).toBe(0);
     expect(posted()).toEqual({
