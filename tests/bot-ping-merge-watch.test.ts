@@ -5,7 +5,7 @@
  * PR (bot-merge:dirty, bot-merge:behind; removed once neither holds), so an unchanged state never pings
  * twice. GitHub answers mergeable null while it computes it, so a PR is asked up to 5 times; still
  * unknown, it is left as it was. Harness: tests/bot-ping-harness.ts. Ported from the fleet template's
- * RuckBee test.
+ * test.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';

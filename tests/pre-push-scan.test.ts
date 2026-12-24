@@ -5,7 +5,7 @@
  * starts without it, and Paper Golf's husky has no pre-push hook at all, so a session could push a secret
  * with nothing scanning it. The hook runs the scan (secretProblems, scripts/claude-hooks/push-guards.mjs)
  * over origin/main..HEAD before any Bash command that pushes, and blocks (exit 2) on a hit. Ported from
- * the fleet template (RuckBee PR 473).
+ * the fleet template.
  *
  * Exercised as a black box against throwaway repos with a bare `origin`. The fake secrets are assembled
  * at run time so this file never holds one.

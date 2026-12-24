@@ -8,7 +8,7 @@
 # anyway, so a session could publish a secret with nothing scanning it. This
 # hook runs the scan (secretProblems, scripts/claude-hooks/push-guards.mjs:
 # Node builtins only, no node_modules) over origin/main..HEAD of the checkout
-# the push acts on. Fleet template, from RuckBee PR 473.
+# the push acts on. From the fleet template.
 #
 # Wired in .claude/settings.json as a PreToolUse hook matching Bash
 # (tests/claude-no-prompts.test.ts pins that; behaviour in

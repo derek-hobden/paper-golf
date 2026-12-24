@@ -1,12 +1,12 @@
 /**
- * bot-ping-pr-opened.yml: the GitHub-side backstop for the session hook's pr_opened ping. On RuckBee's
- * throwaway PR 477 a session opened a pull request and the hook never fired; now GitHub pings the owning
+ * bot-ping-pr-opened.yml: the GitHub-side backstop for the session hook's pr_opened ping. On a
+ * throwaway PR a session opened a pull request and the hook never fired; now GitHub pings the owning
  * bot itself when a bot's PR is opened or marked ready for review. A human's PR never pings, and the
  * workflow never runs on `edited` (scripts/ci/check-pr-triggers.mjs).
  *
  * Both pings use the event name pr_opened; the bot tolerates getting both, so nothing dedupes them. It runs
  * on pull_request (the PR's merge commit, so the scripts/ci checkout matches this file); a fork's run has
- * no secrets and skips. Ported from the fleet template's RuckBee tests. Harness: tests/bot-ping-harness.ts.
+ * no secrets and skips. Ported from the fleet template's tests. Harness: tests/bot-ping-harness.ts.
  */
 
 import { execFileSync } from 'node:child_process';
