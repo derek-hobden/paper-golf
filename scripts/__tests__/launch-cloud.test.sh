@@ -31,7 +31,7 @@ pass=0 fail=0; ok() { if eval "$2"; then pass=$((pass+1)); echo "PASS $1"; else 
 out=$(bash "$L" o/r claude/x-1 "$T/brief" --temp-clone --log "$T/log" 2>"$T/err"); rc=$?
 ok "prints session URL" '[ $rc = 0 ] && [ "$out" = https://claude.ai/code/session_TESTabc123 ]'
 ok "launched from the clone of the seeded branch" '[ "$(cat "$T/pwd")" = "$(cat "$T/cloned")" ]'
-ok "launch line pins opus 5.5 high + bypass + cloud" 'grep -q -- "--model claude-opus-5-5 --effort high --permission-mode bypassPermissions --cloud" "$T/cmd"'
+ok "launch line: Anthropic's default model and effort (no flags), bypass + cloud" 'grep -q -- "claude --permission-mode bypassPermissions --cloud" "$T/cmd" && ! grep -Eq -- "--(model|effort)" "$T/cmd"'
 ok "brief says work on current branch" 'grep -q LAUNCH_BRIEF "$T/cmd"'
 ok "temp clone removed" '[ ! -e "$(cat "$T/cloned")" ]'
 ok "launch folder marked trusted" 'grep -q hasTrustDialogAccepted "$HOME/.claude.json"'
@@ -40,9 +40,12 @@ out=$(SEEDED=0 bash "$L" o/r claude/x-2 "$T/brief" --temp-clone --log "$T/log" 2
 ok "refuses unseeded branch" '[ $rc = 3 ] && grep -q "not seeded" "$T/err"'
 ok "unseeded clone removed too" '[ ! -e "$(cat "$T/cloned")" ]'
 : > "$T/empty"; out=$(bash "$L" o/r claude/x-3 "$T/empty" --temp-clone 2>/dev/null); rc=$?; ok "refuses empty brief" '[ $rc = 2 ]'
-ok "pin read from fleet-defaults.json" 'grep -q -- "--model $(python3 -c "import json;print(json.load(open(\"$TFD\"))[\"model\"])") " "$T/cmd"'
+cp "$T/cmd" "$T/cmd.default"  # a template that pins a model still passes it on
+TP="$T/tpl"; mkdir -p "$TP/.claude" "$TP/scripts"; cp -R "$ROOT/bootstrap" "$TP/"; cp -R "$ROOT/scripts/fleet" "$TP/scripts/"
+echo '{"model":"claude-opus-9","effort":"high","autoCompactWindow":400000}' > "$TP/.claude/fleet-defaults.json"
+out=$(bash "$TP/bootstrap/launch-cloud.sh" o/r claude/x-1 "$T/brief" --temp-clone --log "$T/log" 2>"$T/err")
+ok "a pin in fleet-defaults.json is passed on" 'grep -q -- "claude --model claude-opus-9 --effort high --permission-mode" "$T/cmd"'
 ok "env: only gus's file loaded, inherited bob vars + API key dropped" '[ "$(cat "$T/env")" = "$(printf "BOT_OWNER=gus\nBOT_WEBHOOK_KEY=gus-SECRETKEY\nBOT_WEBHOOK_URL=https://hook.example/gus-SECRETURL")" ]'
-M=$(python3 -c "import json;print(json.load(open('$TFD'))['model'])"); E=$(python3 -c "import json;print(json.load(open('$TFD'))['effort'])")
 nosecret() { ! grep -q SECRET "$T/err" && ! grep -q SECRET <<<"$out"; }
 out=$(bash "$L" o/r claude/x-1 "$T/brief" --temp-clone --log "$T/log" 2>"$T/err"); ok "no URL/key printed on success" 'nosecret'
 out=$(REPO_OWNER=bob bash "$L" o/r claude/x-4 "$T/brief" --temp-clone --log "$T/log" 2>"$T/err"); rc=$?
@@ -77,7 +80,7 @@ out=$(bash "$L" o/r claude/co-1 "$T/brief" --from-checkout "$C" --log "$T/log" 2
 ok "from-checkout: clean main accepted, prints URL" '[ $rc = 0 ] && [ "$out" = https://claude.ai/code/session_TESTabc123 ]'
 ok "from-checkout: gh repo clone never called" '[ ! -s "$T/ghcalls" ]'
 ok "from-checkout: launched inside the checkout" '[ "$(cat "$T/pwd")" = "$(cd "$C" && pwd)" ]'
-ok "from-checkout: pin + owner ' Gus\\n' normalized to gus" 'grep -q -- "--model $M --effort $E " "$T/cmd" && grep -q BOT_OWNER=gus "$T/env"'
+ok "from-checkout: no model flags + owner ' Gus\\n' normalized to gus" '! grep -Eq -- "--(model|effort)" "$T/cmd" && grep -q BOT_OWNER=gus "$T/env"'
 ok "from-checkout: brief tells the session to create + push claude/co-1 from main" 'grep -q "Create your own working branch claude/co-1 from it" "$T/pwd.brief" && grep -q "never commit to or push main" "$T/pwd.brief"'
 snap "$T/after"; ok "from-checkout: checkout untouched (HEAD, branch, status, file hashes)" 'cmp -s "$T/before" "$T/after"'
 ok "from-checkout: no secrets printed" 'nosecret'

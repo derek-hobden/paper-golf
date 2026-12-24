@@ -88,8 +88,11 @@ Your checkout starts from $branch (claude.ai names its own working branch from i
 fi
 cd "$dir_r"
 # script(1) runs the command with sh, so pass the brief through the environment, not shell quoting.
+pin=""  # "default" passes no flag, so Anthropic's default applies
+[ "$BL_MODEL" = default ] || pin="--model $BL_MODEL "
+[ "$BL_EFFORT" = default ] || pin="$pin--effort $BL_EFFORT "
 LAUNCH_BRIEF="$brief" env -u ANTHROPIC_API_KEY script -qec \
-  "claude --model $BL_MODEL --effort $BL_EFFORT --permission-mode bypassPermissions --cloud \"\$LAUNCH_BRIEF\"" "$log" >/dev/null 2>&1 || true
+  "claude ${pin}--permission-mode bypassPermissions --cloud \"\$LAUNCH_BRIEF\"" "$log" >/dev/null 2>&1 || true
 url="$(grep -ao 'https://claude.ai/code/session_[A-Za-z0-9]*' "$log" | head -1)"
 [ -n "$url" ] || { echo "no session URL in $log" >&2; exit 4; }
 echo "$url"

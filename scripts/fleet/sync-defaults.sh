@@ -6,6 +6,7 @@
 #   --check: change nothing, list drift, exit 1 if any (for CI). Exit 3 = file missing/unreadable.
 # Managed keys: model, effortLevel, modelSettings[<model>].effortLevel, env.CLAUDE_CODE_EFFORT_LEVEL,
 #   autoCompactWindow, env.CLAUDE_CODE_AUTO_COMPACT_WINDOW.
+# A model or effort of "default" means unset: its keys are removed, so Anthropic's default applies.
 set -eu
 check=0; repo="$PWD"; defaults=""
 while [ $# -gt 0 ]; do case "$1" in
@@ -24,13 +25,19 @@ drift=[]
 def setk(obj,key,val,label):
     if obj.get(key)!=val:
         drift.append("%s is %r (want %r)"%(label,obj.get(key),val)); obj[key]=val
-setk(s,"model",m,"model"); setk(s,"effortLevel",e,"effortLevel")
+def dropk(obj,key,label):
+    if key in obj:
+        drift.append("%s is %r (want it unset, for Anthropic's default)"%(label,obj[key])); del obj[key]
+def pin(obj,key,val,label):
+    dropk(obj,key,label) if val=="default" else setk(obj,key,val,label)
+pin(s,"model",m,"model"); pin(s,"effortLevel",e,"effortLevel")
 ms=s.setdefault("modelSettings",{})
 for other in [k for k in ms if k!=m and "effortLevel" in ms[k]]:
     drift.append("modelSettings[%s] is stale (model is %s)"%(other,m)); del ms[other]
-setk(ms.setdefault(m,{}),"effortLevel",e,"modelSettings[%s].effortLevel"%m)
+if m!="default": pin(ms.setdefault(m,{}),"effortLevel",e,"modelSettings[%s].effortLevel"%m)
+if not any(ms.values()): del s["modelSettings"]
 env=s.setdefault("env",{})
-setk(env,"CLAUDE_CODE_EFFORT_LEVEL",e,"env.CLAUDE_CODE_EFFORT_LEVEL")
+pin(env,"CLAUDE_CODE_EFFORT_LEVEL",e,"env.CLAUDE_CODE_EFFORT_LEVEL")
 setk(env,"CLAUDE_CODE_AUTO_COMPACT_WINDOW",str(c),"env.CLAUDE_CODE_AUTO_COMPACT_WINDOW")
 setk(s,"autoCompactWindow",c,"autoCompactWindow")
 if check:

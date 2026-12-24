@@ -3,11 +3,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Every Claude Code session here runs on Opus 5.5 at high effort (Derek, 1 Nov 2026: "I want all Claude code
- * sessions from now on to be opus 5.5 ... reliably 100% of the time", then on 2 Nov 2026 11:08 Dubai: "We need to be on Opus 5.5 high not medium"). `.claude/settings.json` pins the
- * model and the effort four ways, and a SessionStart hook (`.claude/hooks/check-model-effort.sh`) warns and
- * pings the owning bot when a session starts on anything else. CI's own Claude calls are not sessions: the
- * review and the narration stay on Sonnet 5.5 (Derek, 1 Nov 2026, cost), and no workflow runs the claude CLI.
+ * Every Claude Code session here runs on Anthropic's default model and effort (Derek, 24 Dec 2026: "ALL sessions in
+ * ALL projects on all environments and machines"), so nothing in the repo may pin either. A SessionStart hook
+ * (`.claude/hooks/check-model-effort.sh`) still checks the auto compact window. CI's own Claude calls are not
+ * sessions: the review and the narration stay on Sonnet 5.5 (Derek, 1 Nov 2026, cost), and no workflow runs the
+ * claude CLI.
  */
 
 const SETTINGS = '.claude/settings.json';
@@ -41,19 +41,13 @@ function runHook(input: string, ...env: string[]) {
   return spawnSync('bash', ['-c', script, 'guard', input, ...env], { encoding: 'utf8' });
 }
 
-describe('Claude Code sessions are pinned to Opus 5.5 at high effort', () => {
-  it('pins the model, the effort, the per-model effort and the effort env', () => {
-    expect(settings).toMatchObject({
-      model: 'claude-opus-5-5',
-      effortLevel: 'high',
-      modelSettings: { 'claude-opus-5-5': { effortLevel: 'high' } },
-      env: { CLAUDE_CODE_EFFORT_LEVEL: 'high' },
-    });
-  });
-
-  it('names no other effort anywhere in the settings', () => {
+describe("Claude Code sessions run on Anthropic's default model and effort", () => {
+  it('pins no model and no effort', () => {
     const text = readFileSync(SETTINGS, 'utf8');
-    expect(text).not.toMatch(/"(low|medium|xhigh|max)"/);
+    for (const key of ['model', 'effortLevel', 'modelSettings', 'CLAUDE_CODE_EFFORT_LEVEL', 'ANTHROPIC_MODEL']) {
+      expect(text).not.toContain(`"${key}"`);
+    }
+    expect(JSON.parse(readFileSync('.claude/fleet-defaults.json', 'utf8'))).toMatchObject({ model: 'default', effort: 'default' });
   });
 
   it('runs the model guard on SessionStart', () => {
@@ -65,46 +59,27 @@ describe('Claude Code sessions are pinned to Opus 5.5 at high effort', () => {
     expect(r.status).toBe(0);
   });
 
-  it('the guard says nothing on Opus 5.5 at high effort', () => {
-    const r = runHook(JSON.stringify({ hook_event_name: 'SessionStart', model: 'claude-opus-5-5' }));
-    expect(r.status).toBe(0);
-    expect(r.stdout).toBe('');
-    expect(r.stderr).toBe('');
+  it.each(['claude-opus-5-5', 'claude-opus-5-5[1m]', 'claude-sonnet-5-5', 'claude-opus-9'])('the guard says nothing on %s, at any effort', (model) => {
+    for (const env of [[], ['CLAUDE_EFFORT=medium'], ['CLAUDE_CODE_EFFORT_LEVEL=low']]) {
+      const r = runHook(JSON.stringify({ hook_event_name: 'SessionStart', model }), ...env);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toBe('');
+      expect(r.stderr).toBe('');
+    }
   });
 
-  it('the guard reads the effort from the settings when the env has none', () => {
-    const r = runHook(JSON.stringify({ model: 'claude-opus-5-5[1m]' }));
+  it('the guard warns on another auto compact window, and never fails the session', () => {
+    const r = runHook(JSON.stringify({ model: 'claude-opus-9' }), 'CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000');
     expect(r.status).toBe(0);
-    expect(r.stdout).toBe('');
-  });
-
-  it('the guard warns on another model, and never fails the session', () => {
-    const r = runHook(JSON.stringify({ model: 'claude-sonnet-5-5' }));
-    expect(r.status).toBe(0);
-    expect(r.stderr).toContain('MODEL DRIFT: model is claude-sonnet-5-5 (want claude-opus-5-5)');
+    expect(r.stderr).toContain('auto compact window is 200000 (want 400000)');
     const out: unknown = JSON.parse(r.stdout);
     expect(out).toMatchObject({ hookSpecificOutput: { hookEventName: 'SessionStart' } });
-    expect(String(field(field(out, 'hookSpecificOutput'), 'additionalContext'))).toContain(
-      '--model claude-opus-5-5 --effort high',
-    );
-  });
-
-  it('the guard warns on another effort', () => {
-    const r = runHook(JSON.stringify({ model: 'claude-opus-5-5' }), 'CLAUDE_EFFORT=medium');
-    expect(r.status).toBe(0);
-    expect(r.stderr).toContain('effort is medium (want high)');
-  });
-
-  it('the guard warns on low, the effort high replaced', () => {
-    const r = runHook(JSON.stringify({ model: 'claude-opus-5-5' }), 'CLAUDE_CODE_EFFORT_LEVEL=low');
-    expect(r.status).toBe(0);
-    expect(r.stderr).toContain('effort is low (want high)');
+    expect(String(field(field(out, 'hookSpecificOutput'), 'additionalContext'))).not.toMatch(/--(model|effort)/);
   });
 
   it('the guard survives input that is not JSON', () => {
     const r = runHook('not json', 'CLAUDE_CODE_EFFORT_LEVEL=high');
     expect(r.status).toBe(0);
-    // The model then comes from the settings, which pin Opus 5.5.
     expect(r.stdout).toBe('');
   });
 });

@@ -16,4 +16,7 @@ bl_clean_env
 bl_pin "$fd" "$want_m" "$want_e"
 bl_load_bot "$repo"
 cd "$repo"
-exec env -u ANTHROPIC_API_KEY claude --model "$BL_MODEL" --effort "$BL_EFFORT" --permission-mode bypassPermissions "$@"
+set -- --permission-mode bypassPermissions "$@"  # "default" passes no flag, so Anthropic's default applies
+[ "$BL_EFFORT" = default ] || set -- --effort "$BL_EFFORT" "$@"
+[ "$BL_MODEL" = default ] || set -- --model "$BL_MODEL" "$@"
+exec env -u ANTHROPIC_API_KEY claude "$@"

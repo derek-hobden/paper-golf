@@ -12,7 +12,6 @@ rm -f "$R/fleet-defaults.json"; printf 'gus\n' > "$R/.claude/bot-owner"
 git -C "$R" init -q -b main; git -C "$R" config user.email t@t; git -C "$R" config user.name t
 git -C "$R" remote add origin https://github.com/o/r.git; git -C "$R" add -A; git -C "$R" commit -qm init
 ok "temp repo: only .claude/fleet-defaults.json" '[ -f "$R/.claude/fleet-defaults.json" ] && [ ! -e "$R/fleet-defaults.json" ]'
-M=$(bash "$R/scripts/fleet/fleet-defaults.sh" --root "$R" model); E=$(bash "$R/scripts/fleet/fleet-defaults.sh" --root "$R" effort)
 B="$HOME/.config/factory-bots"; mkdir -p "$B"
 printf 'BOT_OWNER=gus\nBOT_WEBHOOK_URL="https://hook.example/gus-SECRETURL"\nBOT_WEBHOOK_KEY=gus-SECRETKEY\n' > "$B/gus.env"; chmod 600 "$B/gus.env"
 cat > "$T/script" <<'S'
@@ -27,7 +26,7 @@ echo "do it" > "$T/brief"
 L="$R/bootstrap/launch-cloud.sh"
 out=$(bash "$L" o/r claude/only-1 "$T/brief" --from-checkout "$R" --log "$T/log" 2>"$T/err"); rc=$?
 ok "launch-cloud --from-checkout (clean main) accepted" '[ $rc = 0 ] && [ "$out" = https://claude.ai/code/session_TESTabc123 ] && [ ! -s "$T/ghcalls" ]'
-ok "launch-cloud pinned from .claude/fleet-defaults.json" 'grep -q -- "--model $M --effort $E " "$T/cmd"'
+ok "launch-cloud reads .claude/fleet-defaults.json (default: no model flags)" 'grep -q -- "claude --permission-mode" "$T/cmd"'
 ok "launch-cloud left checkout on main, clean" '[ "$(git -C "$R" symbolic-ref --short HEAD)" = main ] && [ -z "$(git -C "$R" status --porcelain)" ] && [ "$(git -C "$R" branch --list | wc -l | tr -d " ")" = 1 ]'
 out=$(bash "$ROOT/bootstrap/launch-cloud.sh" o/r claude/only-2 "$T/brief" --from-checkout "$R" --log "$T/log" 2>"$T/err"); rc=$?
 ok "launch-cloud from the template itself (template has only .claude/) accepted" '[ $rc = 0 ]'
@@ -40,12 +39,12 @@ out=$(bash "$L" o/r claude/only-4 "$T/brief" --from-checkout "$R" --log "$T/log"
 ok "launch-cloud: dirty checkout -> exit 5" '[ $rc = 5 ] && grep -q "uncommitted" "$T/err"'
 git -C "$R" checkout -q -- .claude/bot-owner
 out=$(cd "$R" && bash bootstrap/launch-local.sh -- -p hi 2>"$T/err"); rc=$?
-ok "launch-local pinned from .claude/fleet-defaults.json" '[ $rc = 0 ] && grep -qx -- "$M" "$T/cmd.local" && grep -qx -- "$E" "$T/cmd.local"'
+ok "launch-local reads .claude/fleet-defaults.json (default: no model flags)" '[ $rc = 0 ] && [ "$(head -1 "$T/cmd.local")" = --permission-mode ]'
 out=$(bash "$R/scripts/fleet/sync-defaults.sh" --check --repo "$R" 2>&1); rc=$?
 ok "sync-defaults --check passes" '[ $rc = 0 ] && grep -q "$R/.claude/fleet-defaults.json\|matches fleet defaults" <<<"$out"'
-out=$(printf '{"model":"%s"}' "$M" | CLAUDE_PROJECT_DIR="$R" bash "$R/.claude/hooks/check-model-effort.sh" 2>"$T/err"); rc=$?
-ok "check-model-effort quiet on the pin (no missing-file fallback)" '[ $rc = 0 ] && [ ! -s "$T/err" ]'
-out=$(printf '{"model":"claude-wrong"}' | CLAUDE_PROJECT_DIR="$R" BOT_WEBHOOK_URL= bash "$R/.claude/hooks/check-model-effort.sh" 2>"$T/err"); rc=$?
-ok "check-model-effort flags drift against .claude pin" '[ $rc = 0 ] && grep -q "want $M" "$T/err" && ! grep -q "missing or unreadable" "$T/err"'
+out=$(printf '{"model":"claude-opus-9"}' | CLAUDE_PROJECT_DIR="$R" bash "$R/.claude/hooks/check-model-effort.sh" 2>"$T/err"); rc=$?
+ok "check-model-effort quiet on the default (no missing-file fallback)" '[ $rc = 0 ] && [ ! -s "$T/err" ]'
+out=$(printf '{"model":"claude-opus-9"}' | CLAUDE_CODE_AUTO_COMPACT_WINDOW=1 CLAUDE_PROJECT_DIR="$R" BOT_WEBHOOK_URL= bash "$R/.claude/hooks/check-model-effort.sh" 2>"$T/err"); rc=$?
+ok "check-model-effort flags drift against .claude defaults" '[ $rc = 0 ] && grep -q "want 400000" "$T/err" && ! grep -q "missing or unreadable" "$T/err"'
 ok "no secrets printed" '! grep -rq SECRET "$T/err" && ! grep -q SECRET <<<"$out"'
 echo "pass=$pass fail=$fail"; [ $fail = 0 ]

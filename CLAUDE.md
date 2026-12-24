@@ -29,18 +29,19 @@ Read that first and follow it. Only the Claude-specific bits are below.
 
 ## Session model
 
-- Every Claude Code session here runs on **Opus 5.5 at high effort** (Derek, 1 Nov 2026: "I want all Claude code
-  sessions from now on to be opus 5.5 ... reliably 100% of the time", then 2 Nov 2026 11:08 Dubai: "We need to be on Opus 5.5 high not medium"). Launch a session with:
+- Every Claude Code session here runs on **Anthropic's default model and effort**, whatever they are on the day
+  (Derek, 24 Dec 2026: "ALL sessions in ALL projects on all environments and machines to use the anthropic 'default' model and effort always").
+  Never pin a model version or an effort level. Launch a session with:
 
   ```sh
-  env -u ANTHROPIC_API_KEY -u BOT_WEBHOOK_URL -u BOT_WEBHOOK_KEY claude --model claude-opus-5-5 --effort high --permission-mode bypassPermissions
+  env -u ANTHROPIC_API_KEY -u BOT_WEBHOOK_URL -u BOT_WEBHOOK_KEY claude --permission-mode bypassPermissions
   ```
 
-- `.claude/settings.json` pins it: `model` `claude-opus-5-5`, `effortLevel` `high`, `modelSettings` for that model
-  with `effortLevel` `high`, and `env.CLAUDE_CODE_EFFORT_LEVEL` `high` (the env outranks `--effort` and the settings).
-- The SessionStart hook `.claude/hooks/check-model-effort.sh` checks the model and the effort a session started
-  on. On anything else it warns in the session and pings the owning bot (`scripts/claude-hooks/bot-ping.sh`,
-  event `model_drift`); it never blocks and always exits 0. Tested by `tests/model-guard.test.ts` and
+- `.claude/fleet-defaults.json` says `default` for both, so `.claude/settings.json` sets no `model`, `effortLevel`,
+  `modelSettings` or `env.CLAUDE_CODE_EFFORT_LEVEL`; `sync-defaults.sh --check` fails CI if one comes back.
+- The SessionStart hook `.claude/hooks/check-model-effort.sh` still checks the auto compact window. On drift it
+  warns in the session and pings the owning bot (`scripts/claude-hooks/bot-ping.sh`, event `model_drift`); it never
+  blocks and always exits 0. Tested by `tests/model-guard.test.ts` and
   `scripts/__tests__/check-model-effort.test.sh`.
 - CI's own Claude calls are not sessions and stay on `claude-sonnet-5-5`: the review (`scripts/claude-review.mjs`)
   and the narration (`scripts/ship/pr-video-script.sh`). No workflow runs the claude CLI.

@@ -12,6 +12,7 @@ tlim() { t="$1"; shift
 #   else modelSettings[model].effortLevel / effortLevel from .claude/settings.local.json then .claude/settings.json.
 # On drift (model, effort or compact window not equal to fleet-defaults.json) it pings the owning bot through
 # scripts/claude-hooks/bot-ping.sh with event `model_drift`, warns on stderr and in additionalContext.
+# A model or effort of "default" there means Anthropic's default, so any value passes.
 # Never blocks or crashes the session: always exit 0. Expected values can be overridden for tests only.
 root="${CLAUDE_PROJECT_DIR:-$PWD}"
 # Expected values come from .claude/fleet-defaults.json, else repo-root fleet-defaults.json, via the shared resolver
@@ -20,7 +21,7 @@ root="${CLAUDE_PROJECT_DIR:-$PWD}"
 fd="$( [ -f "$root/scripts/fleet/fleet-defaults.sh" ] && bash "$root/scripts/fleet/fleet-defaults.sh" --root "$root" path 2>/dev/null)" || fd=""
 [ -n "$fd" ] || { fd="$root/.claude/fleet-defaults.json"; [ -f "$fd" ] || fd="$root/fleet-defaults.json"; }
 fdv="$(FD="$fd" python3 -c 'import json,os;d=json.load(open(os.environ["FD"]));print(d["model"],d["effort"],int(d["autoCompactWindow"]))' 2>/dev/null)" || fdv=""
-[ -n "$fdv" ] || { fdv="claude-opus-5-5 high 400000"; echo "check-model-effort: $fd missing or unreadable, using built-in defaults" >&2; }
+[ -n "$fdv" ] || { fdv="default default 400000"; echo "check-model-effort: $fd missing or unreadable, using built-in defaults" >&2; }
 set -- $fdv
 want_model="${EXPECT_MODEL:-$1}"; want_effort="${EXPECT_EFFORT:-$2}"; want_compact="${EXPECT_COMPACT:-$3}"
 input=""; [ -t 0 ] || IFS= read -r -d '' -t 2 input || true  # no `timeout` needed (macOS)
@@ -46,8 +47,8 @@ if not effort:
         if e: effort,src=e,"settings"; break
 base=re.sub(r"(\[1m\]|-\d{8})$","",model)
 problems=[]
-if base!=want_m: problems.append(f"model is {model or 'unknown'} (want {want_m})")
-if effort!=want_e: problems.append(f"effort is {effort or 'unknown'} (want {want_e})")
+if want_m!="default" and base!=want_m: problems.append(f"model is {model or 'unknown'} (want {want_m})")
+if want_e!="default" and effort!=want_e: problems.append(f"effort is {effort or 'unknown'} (want {want_e})")
 compact=os.environ.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW") or next((str(c["autoCompactWindow"]) for c in cfg if c.get("autoCompactWindow") is not None),"")
 if compact!=os.environ["WANT_COMPACT"]: problems.append(f"auto compact window is {compact or 'unset'} (want {os.environ['WANT_COMPACT']})")
 print(json.dumps({"ok":not problems,"model":model,"effort_level":effort,"effort_source":src,"auto_compact_window":compact,
@@ -61,5 +62,5 @@ msg="$(printf '%s' "$result" | python3 -c 'import json,sys;print(json.load(sys.s
 echo "!!!!!!!!!! $msg !!!!!!!!!!" >&2
 ping="$root/scripts/claude-hooks/bot-ping.sh"
 [ -f "$ping" ] && printf '%s' "$result" | tlim 8 bash "$ping" model_drift >/dev/null 2>&1 || true
-MSG="$msg" WM="$want_model" WE="$want_effort" python3 -c 'import json,os;print(json.dumps({"systemMessage":os.environ["MSG"],"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":os.environ["MSG"]+" Tell the user and stop: relaunch with --model "+os.environ["WM"]+" --effort "+os.environ["WE"]+"."}}))' 2>/dev/null || true
+MSG="$msg" WM="$want_model" WE="$want_effort" python3 -c 'import json,os;print(json.dumps({"systemMessage":os.environ["MSG"],"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":os.environ["MSG"]+" Tell the user and stop: relaunch with "+(" ".join(f+" "+v for f,v in (("--model",os.environ["WM"]),("--effort",os.environ["WE"])) if v!="default") or "no model or effort flag")+"."}}))' 2>/dev/null || true
 exit 0

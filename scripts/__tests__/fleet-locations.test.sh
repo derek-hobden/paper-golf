@@ -33,8 +33,7 @@ bash "$S" --repo "$R" >/dev/null; ok "sync uses .claude/fleet-defaults.json over
 H="$T/home"; mkdir -p "$H/.config/factory-bots" "$T/bin"
 printf 'BOT_OWNER=cat\nBOT_WEBHOOK_URL=https://h.example/x\nBOT_WEBHOOK_KEY=k\n' > "$H/.config/factory-bots/cat.env"; chmod 600 "$H/.config/factory-bots/cat.env"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" > "$ARGS_OUT"; echo "$BOT_OWNER" >> "$ARGS_OUT"\n' > "$T/bin/claude"; chmod +x "$T/bin/claude"
-L2="$T/l"; mkdir -p "$L2"; cp "$TFD" "$L2/fleet-defaults.json"; printf ' CAT \n' > "$L2/bot-owner"
-M=$(bash "$FD" --file "$TFD" model)
+L2="$T/l"; mkdir -p "$L2"; M=claude-root; echo "{\"model\":\"$M\",\"effort\":\"low\",\"autoCompactWindow\":5}" > "$L2/fleet-defaults.json"; printf ' CAT \n' > "$L2/bot-owner"
 out=$(HOME="$H" PATH="$T/bin:$PATH" ARGS_OUT="$T/args" bash "$ROOT/bootstrap/launch-local.sh" --repo "$L2" 2>"$T/err"); rc=$?
 ok "launch-local: root fleet-defaults + bot-owner fallback, owner normalized" '[ $rc = 0 ] && grep -q -- "--model $M" "$T/args" && grep -qx cat "$T/args"'
 printf 'two words' > "$L2/bot-owner"; rm -f "$T/args"

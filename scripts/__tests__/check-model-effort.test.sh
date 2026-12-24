@@ -10,8 +10,12 @@ while [ $# -gt 0 ]; do case "$1" in --data) printf '%s' "$2" > "$CURL_OUT"; shif
 printf 200
 C
 chmod +x "$T/curl"
+# A project pinned to one model, for the drift warnings; the repo itself says "default" (last checks below).
+PIN="$T/pinned"; mkdir -p "$PIN/.claude"; ln -s "$ROOT/scripts" "$PIN/scripts"
+echo '{"model":"claude-opus-5-5","effort":"high","autoCompactWindow":400000}' > "$PIN/.claude/fleet-defaults.json"
+echo '{"model":"claude-opus-5-5","effortLevel":"high","autoCompactWindow":400000}' > "$PIN/.claude/settings.json"
 unset CLAUDE_EFFORT ANTHROPIC_MODEL FACTORY_PING_URL FACTORY_PING_KEY
-export PATH="$T:$PATH" CURL_OUT="$T/body" CLAUDE_PROJECT_DIR="$ROOT" BOT_PING_LOG="$T/log" \
+export PATH="$T:$PATH" CURL_OUT="$T/body" CLAUDE_PROJECT_DIR="$PIN" BOT_PING_LOG="$T/log" \
   BOT_WEBHOOK_URL=https://hook.example/x BOT_WEBHOOK_KEY=k CLAUDE_CODE_EFFORT_LEVEL=high CLAUDE_CODE_AUTO_COMPACT_WINDOW=400000
 pass=0 fail=0
 ok() { if eval "$2"; then pass=$((pass+1)); echo "PASS $1"; else fail=$((fail+1)); echo "FAIL $1"; fi; }
@@ -61,4 +65,11 @@ rm -f "$T/body"; out=$(printf '%s' '{"model":"claude-opus-9"}' | CLAUDE_PROJECT_
 ok "EXPECT_* env overrides fleet-defaults" '[ ! -f "$T/body" ] && [ ! -s "$T/err" ]'
 rm "$FR/.claude/fleet-defaults.json"; rm -f "$T/body"; out=$(printf '%s' '{"model":"claude-opus-5-5"}' | CLAUDE_PROJECT_DIR="$FR" bash "$H" 2>"$T/err")
 ok "fleet-defaults: root file used when .claude copy absent" '[ ! -f "$T/body" ] && [ ! -s "$T/err" ]'
+# The repo itself: "default" means Anthropic's default, whatever it is on the day, so no model or effort is drift
+for m in claude-opus-5-5 claude-opus-9 claude-sonnet-9; do
+  CLAUDE_PROJECT_DIR="$ROOT" CLAUDE_CODE_EFFORT_LEVEL=medium CLAUDE_CODE_AUTO_COMPACT_WINDOW=400000 run "{\"model\":\"$m\"}"
+  ok "default: $m at medium stays quiet" '[ $rc = 0 ] && [ -z "$out" ] && [ ! -s "$T/err" ]'
+done
+CLAUDE_PROJECT_DIR="$ROOT" CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000 run '{"model":"claude-opus-9"}'
+ok "default: a compact drift never asks for a model or effort" '[[ "$out" == *"MODEL DRIFT"* ]] && [[ "$out" != *"--model"* ]] && [[ "$out" != *"--effort"* ]]'
 echo "pass=$pass fail=$fail"; [ $fail = 0 ]
