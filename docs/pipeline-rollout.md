@@ -204,10 +204,8 @@ The review and the narration call the Anthropic Messages API with `ANTHROPIC_API
    level and watch it there.
 3. Put that key in the repository's Actions secrets and Dependabot secrets as `ANTHROPIC_API_KEY`.
 
-Coding sessions are not CI: copy `.claude/settings.json` (it pins no model or effort),
-`.claude/hooks/check-model-effort.sh` and `scripts/claude-hooks/bot-ping.sh`. Every Claude Code session runs on
-Anthropic's default model and effort (Derek, 24 Dec 2026), launched with
-`env -u ANTHROPIC_API_KEY -u BOT_WEBHOOK_URL -u BOT_WEBHOOK_KEY claude --permission-mode bypassPermissions`.
+Coding sessions are not CI, and the repo has no say in which AI tool, model or settings a developer uses. For
+Claude Code's hooks, copy `.claude/settings.json` and `scripts/claude-hooks/`.
 
 The review model is pinned exactly in `scripts/claude-review.mjs` (`claude-sonnet-5-5` at high effort, no thinking field).
 The narration model is pinned exactly in `pr-video-script.sh` (`claude-sonnet-5-5`, no thinking field, no fallback). The

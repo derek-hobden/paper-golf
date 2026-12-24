@@ -147,7 +147,7 @@ hook "$FULL" "$(bashj 'git push origin feature')"; ok "template: git push origin
 DB=$(bashj 'git push origin :branch'); hook "$FULL" "$DB"; ok "template: git push origin :branch denied" '[ -z "$out" ]'
 # --- .claude edits (Derek 1 Nov 2026): cloud sessions prompt on every .claude/ write (protected path, even in Accept edits,
 # allow rules can't pre-approve it); this hook is what answers that prompt, so it must approve them, deny list still wins ---
-for f in "$FULL/.claude/hooks/check-model-effort.sh" "$FULL/.claude/settings.json" ".claude/hooks/new-guard.sh"; do
+for f in "$FULL/.claude/hooks/no-main-without-pr.sh" "$FULL/.claude/settings.json" ".claude/hooks/new-guard.sh"; do
   for t in Edit Write; do hook "$FULL" "$(filej $t "$f")"; ok "template: approves $t $f" 'allowed'; done
 done
 mkdir -p "$T/claudedeny/.claude"; echo '{"permissions":{"deny":["Edit(.claude/hooks/**)"]}}' > "$T/claudedeny/.claude/settings.json"

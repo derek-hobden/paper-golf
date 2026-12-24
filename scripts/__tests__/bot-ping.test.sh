@@ -21,8 +21,6 @@ j() { jq -r "$1" "$T/body" 2>/dev/null; }
 kw() { [ "$(j .kind)" = "$1" ] && [ "$(j .waiting)" = "$2" ]; }
 SECRET='call me at bob@ex.com 0501234567 my password is hunter2'
 # --- classifier ---
-ping model_drift '{"model":"claude-opus-5","effort_level":"low","effort_source":"env"}'
-ok "model_drift -> alert" 'kw alert false && [ "$(j .event)" = model_drift ] && [ "$(j .model)" = claude-opus-5 ]'
 for nt in permission_prompt idle_prompt elicitation_dialog elicitation_url_dialog agent_needs_input quota_auto_resume_stale; do
   ping Notification "{\"notification_type\":\"$nt\",\"message\":\"$SECRET\"}"
   ok "Notification $nt -> alert waiting" 'kw alert true && [ "$(j .notification_type)" = '$nt' ]'
@@ -99,8 +97,6 @@ out=$(PATH="$NT" bash "$P" PermissionRequest < <(printf '%s' '{"tool_name":"Bash
 ok "mac: PermissionRequest ping finishes <8s ($e s)" '[ $e -lt 8 ] && [ "$(j .auto_approved)" = true ]'
 s=$(date +%s); out=$(PATH="$NT" bash "$A" < <(printf '%s' '{"tool_name":"Bash","tool_input":{"command":"npm test"}}'; exec sleep 20) 2>/dev/null); e=$(( $(date +%s)-s ))
 ok "mac: auto-approve finishes <8s ($e s) and allows" '[ $e -lt 8 ] && allow'
-s=$(date +%s); out=$(PATH="$NT" EXPECT_MODEL=claude-opus-5-5 bash "$ROOT/.claude/hooks/check-model-effort.sh" < <(printf '%s' '{"model":"claude-opus-5"}'; exec sleep 20) 2>/dev/null); e=$(( $(date +%s)-s ))
-ok "mac: check-model-effort open stdin finishes <8s ($e s)" '[ $e -lt 8 ] && [[ "$out" == *"MODEL DRIFT"* ]]'
 # --- wrapper forms (Cat, 23:48): options that take a value must not be mistaken for the duration/command ---
 while IFS= read -r c; do [ -n "$c" ] || continue
   J=$(python3 -c 'import json,sys;print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]},"tool_response":{"stdout":"https://github.com/o/r/pull/7"}}))' "$c")
@@ -131,10 +127,10 @@ J=$(python3 -c 'import json,sys;print(json.dumps({"tool_name":"Bash","tool_input
 ping PostToolUse "$J"; ok "wrapper: timeout -s KILL 30 gh pr list -> not pr_opened" '[ "$(j .event)" != pr_opened ]'
 # --- failed POST logs http=000, not 000000 (paper-golf fix, Gus 23:56) ---
 FC="$T/failcurl"; mkdir -p "$FC"; printf '#!/usr/bin/env bash\nprintf 000; exit 7\n' > "$FC/curl"; chmod +x "$FC/curl"
-: > "$T/flog"; printf '{"model":"x"}' | PATH="$FC:$PATH" BOT_PING_LOG="$T/flog" bash "$P" model_drift >/dev/null 2>&1
+: > "$T/flog"; printf '{"reason":"x"}' | PATH="$FC:$PATH" BOT_PING_LOG="$T/flog" bash "$P" StopFailure >/dev/null 2>&1
 ok "failed POST logs http=000" 'grep -q " http=000$" "$T/flog"'
 ok "failed POST never logs 000000" '! grep -q "000000" "$T/flog"'
 EC="$T/emptycurl"; mkdir -p "$EC"; printf '#!/usr/bin/env bash\nexit 6\n' > "$EC/curl"; chmod +x "$EC/curl"
-: > "$T/flog"; printf '{"model":"x"}' | PATH="$EC:$PATH" BOT_PING_LOG="$T/flog" bash "$P" model_drift >/dev/null 2>&1
+: > "$T/flog"; printf '{"reason":"x"}' | PATH="$EC:$PATH" BOT_PING_LOG="$T/flog" bash "$P" StopFailure >/dev/null 2>&1
 ok "curl printing nothing logs http=000" 'grep -q " http=000$" "$T/flog"'
 echo "pass=$pass fail=$fail"; [ $fail = 0 ]

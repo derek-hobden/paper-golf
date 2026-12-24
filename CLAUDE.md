@@ -27,28 +27,11 @@ Read that first and follow it. Only the Claude-specific bits are below.
   green whatever the video did, and a missing, failed or stale video is only a note in the step summary. If the
   video for your own pull request fails, say so in the result and ship anyway.
 
-## Session model
-
-- Every Claude Code session here runs on **Anthropic's default model and effort**, whatever they are on the day
-  (Derek, 24 Dec 2026: "ALL sessions in ALL projects on all environments and machines to use the anthropic 'default' model and effort always").
-  Never pin a model version or an effort level. Launch a session with:
-
-  ```sh
-  env -u ANTHROPIC_API_KEY -u BOT_WEBHOOK_URL -u BOT_WEBHOOK_KEY claude --permission-mode bypassPermissions
-  ```
-
-- `.claude/fleet-defaults.json` says `default` for both, so `.claude/settings.json` sets no `model`, `effortLevel`,
-  `modelSettings` or `env.CLAUDE_CODE_EFFORT_LEVEL`; `sync-defaults.sh --check` fails CI if one comes back.
-- The SessionStart hook `.claude/hooks/check-model-effort.sh` still checks the auto compact window. On drift it
-  warns in the session and pings the owning bot (`scripts/claude-hooks/bot-ping.sh`, event `model_drift`); it never
-  blocks and always exits 0. Tested by `tests/model-guard.test.ts` and
-  `scripts/__tests__/check-model-effort.test.sh`.
-- CI's own Claude calls are not sessions and stay on `claude-sonnet-5-5`: the review (`scripts/claude-review.mjs`)
-  and the narration (`scripts/ship/pr-video-script.sh`). No workflow runs the claude CLI.
-
 ## No prompts, and the session pings
 
-- Sessions here run without permission prompts (fleet template, Derek, 1 Nov 2026). `.claude/settings.json` has
+- Sessions here run without permission prompts (fleet template, Derek, 1 Nov 2026):
+  `env -u ANTHROPIC_API_KEY -u BOT_WEBHOOK_URL -u BOT_WEBHOOK_KEY claude --permission-mode bypassPermissions`.
+  `.claude/settings.json` has
   no `ask` list: an allow list, and a deny list that is the only safety. Denied whatever you say: a `git push` to
   main, master or production (`push-to-main.sh` included), a force push or a branch delete, any `gh api` call on
   branch protection or rulesets (every other write to main, such as the contents API or the GitHub MCP file

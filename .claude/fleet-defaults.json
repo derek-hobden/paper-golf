@@ -1,6 +1,0 @@
-{
-  "_comment": "Single source for every Claude Code session's model, effort and auto compact. \"default\" sets nothing, so sessions open on Anthropic's current default (Derek, 24 Dec 2026: ALL sessions in ALL projects). Never put a model version or effort level here. Copy to <repo>/.claude/fleet-defaults.json. After editing, run: bash scripts/fleet/sync-defaults.sh",
-  "model": "default",
-  "effort": "default",
-  "autoCompactWindow": 400000
-}
