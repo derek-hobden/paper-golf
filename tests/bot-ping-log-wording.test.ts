@@ -1,6 +1,6 @@
 /**
  * One log line for every bot ping: `bot ping http=NNN`, NNN the HTTP status the webhook answered, 000
- * when it could not be reached. Ported from the fleet template's RuckBee test.
+ * when it could not be reached. Ported from the fleet template's test.
  *
  * The ping workflows and scripts/ci/bot-event-ping.sh once logged three wordings: "bot-event-ping:
  * http=200" from the script, "bot ping http=200" from the inline steps, and "http=000000" on a failed
