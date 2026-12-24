@@ -7,7 +7,6 @@ import {
   DIFF_START,
   LOOP_GUARD,
   MAX_DIFF_CHARS,
-  EFFORT,
   MODEL,
   authorAllowed,
   buildPrompt,
@@ -561,11 +560,10 @@ describe('review', () => {
     expect(header(call.init, 'anthropic-version')).toBe('2023-06-01');
     expect(header(call.init, 'content-type')).toBe('application/json');
     expect(call.init?.redirect).toBe('error');
-    // Claude Sonnet 5.5 at high effort (Derek, 1 Nov 2026: the reviews cost too much): the effort is
-    // sent explicitly; it thinks adaptively, so no thinking field is sent (disabling it is refused).
+    // No effort is sent, so the model's own default applies (Derek, 24 Dec 2026); it thinks
+    // adaptively, so no thinking field is sent (disabling it is refused).
     expect(MODEL).toBe('claude-sonnet-5-5');
-    expect(EFFORT).toBe('high');
-    expect(requestFields(call.init)).toEqual({ model: 'claude-sonnet-5-5', max_tokens: 32_000, effort: 'high', thinking: false });
+    expect(requestFields(call.init)).toEqual({ model: 'claude-sonnet-5-5', max_tokens: 32_000, effort: undefined, thinking: false });
     expect(userPrompt(call.init)).toContain('BASE_RULE_TOKEN from CLAUDE');
   });
 
