@@ -1,7 +1,7 @@
 // The secret scan pre-push-scan.mjs runs before a Claude session's `git push`.
 //
-// The fleet template's pre-push-scan.mjs (RuckBee PR 473) imports secretProblems
-// from RuckBee's own push-guards.mjs, which the template does not carry, so this
+// The fleet template's pre-push-scan.mjs imports secretProblems from a
+// push-guards.mjs that the template does not carry, so this
 // is Paper Golf's: Node builtins only (a cloud container has no node_modules),
 // and one line per hit in the words the template's tests expect:
 // `<file>:<line> looks like <a kind of secret>. (commit <sha>)`

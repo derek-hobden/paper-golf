@@ -1,7 +1,7 @@
 /**
  * bot-ping-pr-review.yml: an approving or blocking review on a bot's pull request pings the owning bot
  * (kind review). A commented review, a dismissal and any review on a human's PR do not. Ported from the
- * fleet template's RuckBee tests. Harness: tests/bot-ping-harness.ts.
+ * fleet template's tests. Harness: tests/bot-ping-harness.ts.
  */
 
 import { describe, expect, it } from 'vitest';

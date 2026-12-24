@@ -1,8 +1,8 @@
 /**
  * The session hook's pr_opened ping (scripts/claude-hooks/bot-ping.sh, run after a tool call by
- * .claude/settings.json's PostToolUse entry). Ported from the fleet template's RuckBee tests.
+ * .claude/settings.json's PostToolUse entry). Ported from the fleet template's tests.
  *
- * On RuckBee's throwaway PR 477 a session opened a pull request and no pr_opened ping fired: PostToolUse
+ * On a throwaway PR a session opened a pull request and no pr_opened ping fired: PostToolUse
  * ran the hook only for `Bash(gh pr create *)`, so a PR opened with the GitHub MCP tool, the REST or
  * GraphQL API, or another command form (an env prefix, `cd x && gh pr create`, `gh -R o/r pr create`)
  * never reached it. Now the hook runs after every Bash call and every MCP `create_pull_request` tool, and

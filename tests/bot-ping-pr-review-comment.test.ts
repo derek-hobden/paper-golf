@@ -6,7 +6,7 @@
  * review's comments (gh api pulls/N/reviews/ID/comments) and only the run for the lowest comment id outputs
  * a payload; the `ping` job then posts it, in a concurrency group keyed on the review id. pick has no
  * per-review group on purpose: a group keeps one pending run and cancels the rest, which could drop the
- * lowest id's run and leave the review unpinged. Ported from the fleet template's RuckBee tests. Harness:
+ * lowest id's run and leave the review unpinged. Ported from the fleet template's tests. Harness:
  * tests/bot-ping-harness.ts.
  */
 
