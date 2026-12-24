@@ -99,7 +99,7 @@ out=$(PATH="$NT" bash "$P" PermissionRequest < <(printf '%s' '{"tool_name":"Bash
 ok "mac: PermissionRequest ping finishes <8s ($e s)" '[ $e -lt 8 ] && [ "$(j .auto_approved)" = true ]'
 s=$(date +%s); out=$(PATH="$NT" bash "$A" < <(printf '%s' '{"tool_name":"Bash","tool_input":{"command":"npm test"}}'; exec sleep 20) 2>/dev/null); e=$(( $(date +%s)-s ))
 ok "mac: auto-approve finishes <8s ($e s) and allows" '[ $e -lt 8 ] && allow'
-s=$(date +%s); out=$(PATH="$NT" bash "$ROOT/.claude/hooks/check-model-effort.sh" < <(printf '%s' '{"model":"claude-opus-5"}'; exec sleep 20) 2>/dev/null); e=$(( $(date +%s)-s ))
+s=$(date +%s); out=$(PATH="$NT" EXPECT_MODEL=claude-opus-5-5 bash "$ROOT/.claude/hooks/check-model-effort.sh" < <(printf '%s' '{"model":"claude-opus-5"}'; exec sleep 20) 2>/dev/null); e=$(( $(date +%s)-s ))
 ok "mac: check-model-effort open stdin finishes <8s ($e s)" '[ $e -lt 8 ] && [[ "$out" == *"MODEL DRIFT"* ]]'
 # --- wrapper forms (Cat, 23:48): options that take a value must not be mistaken for the duration/command ---
 while IFS= read -r c; do [ -n "$c" ] || continue
