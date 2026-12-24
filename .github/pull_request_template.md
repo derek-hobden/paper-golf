@@ -16,13 +16,12 @@ explainer video, so write them as things to do, one per line:
   - take a shot
   - expect Strokes 1
 Anything else becomes a pause the narration talks over, and a step CI cannot
-follow never fails this pull request. This section is required: a ready pull
-request without a step here fails the pr-video check until its review passes.
+follow never fails this pull request. This section is required.
 A change with no screen still writes steps (open this pull request and read the
 blockers comment). AGENTS.md "PR explainer videos".
-The video is best effort and never holds a merge: once the Claude review has
-passed, pr-video is green whatever the video did, and a missing, failed or
-stale video is only a note. Never re-run or remake it to get a merge through.
+The Claude review and the video are off since 29 Nov 2026. A video never holds a
+merge: a missing, failed or stale one is only a note.
+Never re-run or remake it to get a merge through.
 The video standard: a UI change keeps the screen recording of these steps; a
 concept, logic, data or CI change with nothing to screen-record gets an
 illustrated motion explainer (animated diagrams and flows: before and after,
@@ -53,5 +52,5 @@ narration starts with the intent read from here. Keep it plain.
 
 - [ ] `npm run check` and `npm run smoke` pass on this branch
 - [ ] `## Spec` and `## How to see it` are filled in
-- [ ] Marked ready for review when it is finished (that runs the review; the video follows once a review passes)
-- [ ] If the review asked for changes: fixed what its Problems found comment lists, and pushed (that starts the next round)
+- [ ] Marked ready for review when it is finished
+- [ ] An approver added the `approved` label (that is Approve; a push after it drops it)

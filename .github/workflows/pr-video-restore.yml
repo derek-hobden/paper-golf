@@ -3,24 +3,25 @@ name: PR video restore
 # CI restores a deleted video link (AGENTS.md "PR explainer videos"). CI writes the
 # explainer video's link as the first line of a pull request's body; an author who
 # rewrites the body by hand can drop it, and the pr-video check then goes red for a
-# video that is still on the shelf. On a body edit, scripts/ship/pr-video-restore.sh
-# puts back the link the edit removed (or the newest video of this pull request on a
-# shelf), but only a video CI published for this pull request. It never makes or
-# buys one, and whether the video still stands for the head stays the pr-video
-# check's to judge. Its own body edit raises another `edited` event, which finds the
-# link in place and does nothing.
+# video that is still on the shelf. A body edit runs "PR video", and when that is
+# done scripts/ship/pr-video-restore.sh puts back the newest video of this pull
+# request on a shelf, but only one CI published for it. It never makes or buys one,
+# and whether the video still stands for the head stays the pr-video check's to
+# judge. Its own body edit raises another run, which finds the link in place and does
+# nothing.
 #
-# pull_request_target, and the checkout is the base commit: nothing from the head
-# is checked out or run. The job's own token reads only; the Golf Gus Bot app's
-# token, scoped to this repository and to what the restore needs, is handed to the
-# one step that writes. It spends nothing.
+# workflow_run, so this file is main's copy, and so is the checkout: nothing from the
+# head is checked out or run. (It was pull_request_target, which GitHub blocks in
+# public repositories since 2 Dec 2026.) The job's own token reads only; the Golf Gus
+# Bot app's token, scoped to this repository and to what the restore needs, is handed
+# to the one step that writes. It spends nothing.
 on:
-  pull_request_target:
-    types: [edited]
-    branches: [main]
+  workflow_run:
+    workflows: ["PR video"]
+    types: [completed]
 
 concurrency:
-  group: pr-video-restore-${{ github.event.pull_request.number }}
+  group: pr-video-restore-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 
 permissions:
@@ -28,18 +29,19 @@ permissions:
 
 jobs:
   restore:
-    # Only a body edit, on an open, non-draft pull request from this repository.
+    # Only a pull request from this repository. The script skips a draft and a
+    # closed one, and does nothing when the link is in place.
     if: >-
-      github.event.changes.body &&
-      github.event.pull_request.state == 'open' &&
-      !github.event.pull_request.draft &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.pull_requests[0].number
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
       # v2, not v3: v3 deprecates app-id for client-id, and GOLF_GUS_APP_ID is the
@@ -55,13 +57,12 @@ jobs:
           repositories: ${{ github.event.repository.name }}
           permission-contents: read
           permission-pull-requests: write
-      - name: put back a video link the edit removed
+      - name: put back a video link an edit removed
         timeout-minutes: 3
         env:
           GH_TOKEN: ${{ steps.gus.outputs.token }}
           SHIP_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          PREV_BODY: ${{ github.event.changes.body.from }}
+          PR: ${{ github.event.workflow_run.pull_requests[0].number }}
           # The publishing app's own login: only its <!-- pr-video-published -->
           # comment is proof that CI bought the video.
           APP_LOGIN: ${{ steps.gus.outputs.app-slug }}[bot]

@@ -3,7 +3,7 @@ name: Update branches
 # When main moves, an open pull request with auto-merge on that is behind main
 # is brought up to date (scripts/ship/update-pr-branches.sh). The update is made
 # on the Golf Gus Bot app's token, so it starts the pull request's own
-# pull_request and pull_request_target runs — check, smoke, pr-video and the
+# pull_request runs — check, smoke, pr-video and the
 # Ready gate on the new head, the runs its rollup counts — and nothing is
 # dispatched. Runs that github-actions[bot] triggers are held as
 # action_required until a writer approves them (a GitHub change of June 2026:
