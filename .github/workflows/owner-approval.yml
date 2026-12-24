@@ -14,17 +14,23 @@ name: Owner approval
 # that holds whether or not branch protection dismisses stale reviews.
 #
 # The allowlist is the repository variable APPROVERS when it is set, otherwise
-# `.github/pr-approvers`. Both are read on the BASE commit: pull_request_target
-# runs this file from the default branch, and the checkout below is the base, so
-# a pull request can neither rewrite this workflow nor add itself to the list.
-# Nothing from the head is checked out or run. The app token is the only thing
-# that writes. AGENTS.md "Owner approval", docs/pipeline-rollout.md.
+# `.github/pr-approvers`. Both are main's: workflow_run runs this file from the
+# default branch and the checkout below is main, so a pull request can neither
+# rewrite this workflow nor add itself to the list. Nothing from the head is
+# checked out or run. The app token is the only thing that writes. AGENTS.md
+# "Owner approval", docs/pipeline-rollout.md.
+#
+# The label reaches it through .github/workflows/approval-signal.yml, because
+# GitHub blocks pull_request_target in public repositories since 2 Dec 2026. That
+# signal is the pull request's own copy and carries nothing: the `read` job asks
+# GitHub who added the label, when, and at which head, on a read-only token and
+# with no secret (scripts/ship/approval-event.sh).
 #
 # It spends nothing: a handful of API calls, no model and no voice.
 on:
-  pull_request_target:
-    types: [labeled, synchronize]
-    branches: [main]
+  workflow_run:
+    workflows: ["Approval signal"]
+    types: [completed]
   # By hand, from the Actions tab: whoever runs it is the approver, and the
   # allowlist decides exactly as it does for the label.
   workflow_dispatch:
@@ -34,34 +40,70 @@ on:
         required: true
         type: string
 
-# Keyed on the label, like the review and the recorder: this repository puts
-# `risk:` and `ready` labels on a pull request too, and with one group per pull
-# request any of those events would cancel the run that is approving it (the
-# lesson of PR 51).
+# One pull request at a time, never cancelled part way. A signal for a label
+# this does not act on is skipped, and takes a group of its own so it cannot
+# push a waiting approval out.
 concurrency:
   group: >-
-    owner-approval-${{ github.event.pull_request.number || inputs.pr }}-${{
-      github.event.action == 'labeled' && github.event.label.name || github.event_name }}
-  cancel-in-progress: true
+    owner-approval-${{ inputs.pr || github.event.workflow_run.head_branch }}-${{
+      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'success' && github.run_id || 'act' }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  approve:
+  # What the signal was about, from GitHub's own record. Reads only, no secret.
+  read:
     if: >-
-      (github.event_name == 'workflow_dispatch' &&
-        github.ref == 'refs/heads/main') ||
-      (github.event.action == 'labeled' &&
-        github.event.label.name == 'approved' &&
-        github.event.pull_request.base.ref == 'main')
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+      pull-requests: read
+    outputs:
+      act: ${{ steps.event.outputs.act }}
+      pr: ${{ steps.event.outputs.pr }}
+      actor: ${{ steps.event.outputs.actor }}
+      head: ${{ steps.event.outputs.head }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: who asked for what, at which head
+        id: event
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHIP_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ACTOR: ${{ github.event.workflow_run.actor.login }}
+          RUN_CREATED_AT: ${{ github.event.workflow_run.created_at }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: bash scripts/ship/approval-event.sh
+
+  approve:
+    needs: read
+    # A dispatch has nothing to read, so `read` is skipped and this still runs.
+    if: >-
+      !cancelled() &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+        needs.read.outputs.act == 'approve')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # The base commit, or this workflow's own commit on main. Never the head.
+      # This workflow's own commit on main. Never the head.
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
       - name: the Golf Gus Bot app is how this job approves
         env:
@@ -86,28 +128,27 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.gus.outputs.token }}
           SHIP_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number || inputs.pr }}
+          PR: ${{ needs.read.outputs.pr || inputs.pr }}
           # Who added the label, or who ran the dispatch.
-          ACTOR: ${{ github.event.sender.login || github.actor }}
+          ACTOR: ${{ needs.read.outputs.actor || github.actor }}
           # The head the approver was looking at when they added the label. The
           # script refuses when the live head has moved past it, so a push that
           # slips in between the label and this job is never approved. Empty on
           # a dispatch, where the live head is what the dispatcher asked for.
-          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_HEAD_SHA: ${{ needs.read.outputs.head }}
           # The repository variable wins over .github/pr-approvers when it is set.
           APPROVERS: ${{ vars.APPROVERS }}
         run: bash scripts/ship/owner-approve.sh approve
 
   dismiss:
-    if: >-
-      github.event.action == 'synchronize' &&
-      github.event.pull_request.base.ref == 'main'
+    needs: read
+    if: needs.read.outputs.act == 'dismiss'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
       - name: the app needs its own credentials to drop its own review
         env:
@@ -129,5 +170,5 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.gus.outputs.token }}
           SHIP_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
+          PR: ${{ needs.read.outputs.pr }}
         run: bash scripts/ship/owner-approve.sh dismiss

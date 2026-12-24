@@ -55,8 +55,6 @@ jobs:
       # die on a pull request that introduces it. The cap that actually holds
       # is in scripts/ship/pr-video-publish.sh — main's copy, and the one that
       # spends: one video per passed review, whatever happens here.
-      # (claude-review.yml is different: `pull_request_target` pins its workflow
-      # file to main, so reading the script from the base is a real guard there.)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}

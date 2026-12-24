@@ -12,8 +12,7 @@ name: PR signal
 #                        made: the video is best effort and never holds a merge
 #                        (Derek, 1 Nov 2026). Once per head commit.
 #   <!-- pr-blocked -->  the PR blockers comment: every blocker on the head
-#                        commit (a red required check, or a Claude review that
-#                        asked for changes or broke), one line each with the
+#                        commit (a red required check), one line each with the
 #                        exact reason, the run link and the next step; "No
 #                        blockers on <sha7>" once they are gone
 #                        (scripts/ship/pr-blockers.sh). A video run that failed
@@ -21,22 +20,19 @@ name: PR signal
 #
 # Being ready is not a pull request event — it is the last check going green, or
 # the video for the head being done, whichever way it went — so this also
-# listens for the runs that can make it true: CI, the Ready gate, the Claude
-# review and the video's runs. The pull request events are what catch the body
-# edit that puts the video link at the top. A publish run carries no pull
+# listens for the runs that can make it true: CI, the Ready gate and the video's
+# runs. The Ready gate and PR video also run on every opening, push and body
+# edit, so those reach it too. A publish run carries no pull
 # request (its own head is main's), so its name says which (SIGNAL_RUN_TITLE).
 #
-# pull_request_target, and the checkout is the base: nothing from the head is
-# checked out or run, and a pull request cannot rewrite its own signal. The
+# workflow_run runs main's copy, and the checkout is main: nothing from the head
+# is checked out or run, and a pull request cannot rewrite its own signal. The
 # comment is posted by the Golf Gus Bot app, so bots can filter on its author as
 # well as on the marker. It spends nothing: a handful of API reads and one
 # comment.
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled, edited]
-    branches: [main]
   workflow_run:
-    workflows: ["CI", "Ready gate", "Claude review", "PR video", "PR video record", "PR video publish"]
+    workflows: ["CI", "Ready gate", "PR video", "PR video record", "PR video publish"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -45,18 +41,14 @@ on:
         required: true
         type: string
 
-# Keyed on the label, like the review and the recorder: a `risk:` or `ready`
-# label raises an event of its own, and with one group per pull request it would
-# cancel the run that is posting the signal (the lesson of PR 51). The
-# workflow_run paths key on the run instead, so CI going green and the gate
-# going green do not cancel each other, and a publish run, whose own head
+# Keyed on the workflow that finished, so CI going green and the gate going
+# green do not cancel each other (the lesson of PR 51), and a publish run, whose own head
 # branch is main for every pull request, on its name.
 concurrency:
   group: >-
-    pr-signal-${{ github.event.pull_request.number || inputs.pr ||
+    pr-signal-${{ inputs.pr ||
       (github.event.workflow_run.name == 'PR video publish' && github.event.workflow_run.display_title) ||
       github.event.workflow_run.head_branch }}-${{
-      github.event.action == 'labeled' && github.event.label.name ||
       github.event.workflow_run.name || github.event_name }}
   cancel-in-progress: true
 
@@ -68,9 +60,8 @@ permissions:
 
 jobs:
   # On every event, a video run that failed included: a failed video never holds
-  # the ready signal, so the end of its run is when ready is said. The Claude
-  # review posts its own pr-blocked line (claude-review.yml), because a
-  # pull_request_target run carries no pull request to find it by here.
+  # the ready signal, so the end of its run is when ready is said. (The Claude
+  # review that posted its own pr-blocked line is off since 29 Nov 2026.)
   ready:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -86,7 +77,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
       - uses: actions/create-github-app-token@v2
         id: gus
@@ -99,7 +90,7 @@ jobs:
           SHIP_REPO: ${{ github.repository }}
           # A workflow_run event does not always carry the pull request its run
           # belongs to, so the head commit is the fallback.
-          PR: ${{ github.event.pull_request.number || inputs.pr || github.event.workflow_run.pull_requests[0].number }}
+          PR: ${{ inputs.pr || github.event.workflow_run.pull_requests[0].number }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           SIGNAL_RUN_TITLE: ${{ github.event.workflow_run.name == 'PR video publish' && github.event.workflow_run.display_title || '' }}
           RUNS_TOKEN: ${{ github.token }}
@@ -114,7 +105,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SHIP_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number || inputs.pr || github.event.workflow_run.pull_requests[0].number }}
+          PR: ${{ inputs.pr || github.event.workflow_run.pull_requests[0].number }}
         run: |
           set -euo pipefail
           [ -n "$PR" ] || exit 0
@@ -128,7 +119,7 @@ jobs:
           SIGNAL_ROUND: ${{ steps.state.outputs.round }}
           GH_TOKEN: ${{ steps.gus.outputs.token }}
           SHIP_REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number || inputs.pr || github.event.workflow_run.pull_requests[0].number }}
+          PR: ${{ inputs.pr || github.event.workflow_run.pull_requests[0].number }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           SIGNAL_RUN_TITLE: ${{ github.event.workflow_run.name == 'PR video publish' && github.event.workflow_run.display_title || '' }}
           RUNS_TOKEN: ${{ github.token }}

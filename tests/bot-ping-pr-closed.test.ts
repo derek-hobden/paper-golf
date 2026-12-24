@@ -2,7 +2,7 @@
  * bot-ping-pr-closed.yml: a bot's pull request closed without merging pings the owning bot (kind
  * closed_unmerged, with who closed it). A merged PR and a human's PR never ping.
  *
- * pull_request_target runs main's copy with the repo's secrets even for a fork, so the workflow checks
+ * A fork's close gets no secret on pull_request, and its job then skips. The workflow checks
  * nothing out and runs nothing from the pull request: it reads only the event payload, inlines the bot
  * filter (kept identical to scripts/ci/is-bot-pr.sh by a test below) and posts with curl. Ported from the
  * fleet template's tests. Harness: tests/bot-ping-harness.ts.
@@ -31,9 +31,9 @@ import {
 import { defined } from './helpers';
 
 const FILE = 'bot-ping-pr-closed.yml';
-const UNMERGED = 'pull_request_target.closed.unmerged.bot-pr.json';
-const MERGED = 'pull_request_target.closed.merged.bot-pr.json';
-const HUMAN = 'pull_request_target.closed.unmerged.human-pr.json';
+const UNMERGED = 'pull_request.closed.unmerged.bot-pr.json';
+const MERGED = 'pull_request.closed.merged.bot-pr.json';
+const HUMAN = 'pull_request.closed.unmerged.human-pr.json';
 // Any number: the ping's own timestamp.
 const ANY_TS: unknown = expect.any(Number);
 
@@ -45,7 +45,7 @@ describe(FILE, () => {
 
   for (const [title, check] of contractChecks({
     file: FILE,
-    on: 'pull_request_target',
+    on: 'pull_request',
     types: '[closed]',
     timeout: 3,
   })) {

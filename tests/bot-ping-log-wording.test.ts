@@ -108,7 +108,7 @@ describe('every bot ping logs exactly "bot ping http=NNN"', () => {
     const file = 'bot-ping-pr-closed.yml';
     const step = stepNamed(file, 'ping', 'Ping owning bot on the unmerged close');
     const r = t.runStep(file, step, {
-      event: 'pull_request_target.closed.unmerged.bot-pr.json',
+      event: 'pull_request.closed.unmerged.bot-pr.json',
       env,
     });
     expect(r.status).toBe(0);

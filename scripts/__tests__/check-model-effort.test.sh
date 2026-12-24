@@ -41,7 +41,7 @@ ok "missing webhook: exit 0, no ping, still warns" '[ $rc = 0 ] && [ ! -f "$T/bo
 rm -f "$T/body"; out=$(printf 'not json' | bash "$H" 2>/dev/null); rc=$?
 ok "garbage stdin: exit 0" '[ $rc = 0 ]'
 out=$(bash "$H" </dev/null 2>/dev/null); rc=$?; ok "empty stdin: exit 0" '[ $rc = 0 ]'
-# Mac case: no `timeout` on PATH (Dan, iptv-player PR 17). Build a PATH without timeout/gtimeout.
+# Mac case: no `timeout` on PATH. Build a PATH without timeout/gtimeout.
 NT="$T/nt"; mkdir -p "$NT"; for d in ${PATH//:/ }; do [ -d "$d" ] || continue; for f in "$d"/*; do b=${f##*/}; case $b in timeout|gtimeout) continue;; esac; [ -e "$NT/$b" ] || ln -s "$f" "$NT/$b" 2>/dev/null; done; done
 rm -f "$T/body"; out=$(printf '%s' '{"model":"claude-opus-5"}' | PATH="$NT" bash "$H" 2>"$T/err"); rc=$?
 ok "no timeout: still checks and pings drift" '[ $rc = 0 ] && [ "$(jq -r .event "$T/body" 2>/dev/null)" = model_drift ] && grep -q "MODEL DRIFT" "$T/err"'
